@@ -298,25 +298,25 @@ function CaptureTool({ onClip, onLock }) {
     get busy() { return st.busy; },
     get state() { return st; },       // para pruebas
     panel() {
-      const head = `<h3>Capturar</h3><p class="sub">Reproduce un video aquí y StickerSound graba el tramo que elijas.</p>`;
+      const head = `<h2>Capturar</h2><p class="sub">Reproduce un video aquí y StickerSound graba el tramo que elijas.</p>`;
       if (!canCapture()) return head + `<p class="info warn" role="status">${icon("info", 14)} ${nativeApp() ? "La app de Android no puede capturar pantalla." : "Este navegador o dispositivo no puede capturar pantalla (iPhone, iPad y la mayoría de móviles Android no pueden)."} Usa Chrome o Edge en un ordenador. Mientras tanto puedes subir el archivo o pegar un enlace directo en la herramienta Video.</p>`;
       const noCrop = window.CropTarget ? "" : `<p class="info warn">Este navegador no puede recortar la captura al reproductor: se grabaría toda la pestaña. Usa Chrome o Edge.</p>`;
       return head + `
         <label class="lbl" for="ytIn">Enlace de YouTube</label>
-        <div class="urlrow"><input id="ytIn" data-c="url" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" value="${esc(st.url)}"><button type="button" class="btn lime" id="ytGo">Abrir</button></div>
+        <div class="urlrow"><input id="ytIn" data-c="url" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" value="${esc(st.url)}"><button type="button" class="btn" id="ytGo">Abrir</button></div>
         <div id="ytCtl" ${st.id ? "" : "hidden"}>
           <div class="two">
-            <div><label class="lbl" for="ytStart">Inicio</label><input id="ytStart" data-c="start" placeholder="0:00" value="${esc(st.start)}" autocomplete="off"><button type="button" class="btn sec-d sm" id="ytStartNow">Usar el tiempo actual</button></div>
-            <div><label class="lbl" for="ytEnd">Fin</label><input id="ytEnd" data-c="end" placeholder="+10 s" value="${esc(st.end)}" autocomplete="off"><button type="button" class="btn sec-d sm" id="ytEndNow">Usar el tiempo actual</button></div>
+            <div><label class="lbl" for="ytStart">Inicio</label><input id="ytStart" data-c="start" placeholder="0:00" value="${esc(st.start)}" autocomplete="off"><button type="button" class="btn sec sm" id="ytStartNow">Usar el tiempo actual</button></div>
+            <div><label class="lbl" for="ytEnd">Fin</label><input id="ytEnd" data-c="end" placeholder="+10 s" value="${esc(st.end)}" autocomplete="off"><button type="button" class="btn sec sm" id="ytEndNow">Usar el tiempo actual</button></div>
           </div>
-          <button type="button" class="btn lime block rec-btn" id="ytRec" disabled>● Capturar tramo</button>
+          <button type="button" class="btn block rec-btn" id="ytRec" disabled>● Capturar tramo</button>
         </div>
         <p class="info ${st.kind}" id="ytMsg" role="status">${esc(st.msg || "Pega un enlace de YouTube y pulsa Abrir.")}</p>
-        <button type="button" class="btn sec-d block" id="ytDl" hidden>Descargar la captura para revisarla</button>
+        <button type="button" class="btn sec block" id="ytDl" hidden>Descargar la captura para revisarla</button>
         ${noCrop}
         <details class="yt-more"><summary>¿Otro sitio (TikTok, Instagram…)?</summary>
           <p class="info">Abre el video en otra pestaña, pulsa el botón, elige esa pestaña y marca «Compartir audio». Dale play y termina con «Dejar de compartir».</p>
-          <button type="button" class="btn sec-d block" id="ytTab">Grabar otra pestaña o ventana…</button></details>
+          <button type="button" class="btn sec block" id="ytTab">Grabar otra pestaña o ventana…</button></details>
         <p class="info warn">Se graba en tiempo real y en tu navegador (solo escritorio). Usa solo videos que tengas derecho a usar: vender fragmentos de videos ajenos puede infringir derechos de autor. Si el video trae anuncios, también se graban: recórtalos en la línea de tiempo.</p>`;
     },
     afterPanel() { paint(); },

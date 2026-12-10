@@ -67,7 +67,7 @@ function LibraryTool({ onPick }) {
       <div class="lib-th">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}${it.duration ? `<span class="lib-dur">${mmss(it.duration)}</span>` : ""}</div>
       <div class="lib-info"><strong title="${esc(it.title)}">${esc(it.title)}</strong>
         <span class="lib-lic ${it.free ? "free" : ""}">${esc(it.attrib.license)}</span>${meta ? `<span class="lib-meta">${esc(meta)}</span>` : ""}
-        <button type="button" class="btn sm lime" data-lib="${i}" ${it.src ? "" : 'data-heavy="1" disabled'}>${it.src ? "Usar este clip" : "Demasiado pesado"}</button></div></article>`;
+        <button type="button" class="btn sm" data-lib="${i}" ${it.src ? "" : 'data-heavy="1" disabled'}>${it.src ? "Usar este clip" : "Demasiado pesado"}</button></div></article>`;
   }
   function summary() {
     const n = shown().length;
@@ -110,14 +110,14 @@ function LibraryTool({ onPick }) {
     say,
     setBusy(on, text) { st.busy = on; paint(); if (text) say(text); },
     panel() {
-      return `<h3>Biblioteca de clips</h3><p class="sub">Clips con licencia libre de Wikimedia Commons. Se descargan y se procesan en tu navegador.</p>
+      return `<h2>Biblioteca de clips</h2><p class="sub">Clips con licencia libre de Wikimedia Commons. Se descargan y se procesan en tu navegador.</p>
         <label class="lbl" for="libQ">Buscar un clip</label>
-        <div class="urlrow"><input id="libQ" data-l="q" type="search" placeholder="gato, baile, mar…" autocomplete="off" value="${esc(st.q)}"><button type="button" class="btn lime" id="libGo">Buscar</button></div>
+        <div class="urlrow"><input id="libQ" data-l="q" type="search" placeholder="gato, baile, mar…" autocomplete="off" value="${esc(st.q)}"><button type="button" class="btn" id="libGo">Buscar</button></div>
         <div class="lib-chips">${LIB_CHIPS.map(([l, v]) => `<button type="button" class="lib-chip" data-chip="${esc(v)}">${esc(l)}</button>`).join("")}</div>
         <label class="chk"><input type="checkbox" id="libFree" data-l="free" ${st.free ? "checked" : ""}> Solo dominio público / CC0 (sin citar al autor)</label>
         <p class="info ${st.kind}" id="libMsg" role="status">${esc(st.msg || "Al buscar, tu navegador consulta Wikimedia Commons (en inglés hay más resultados).")}</p>
         <div class="lib-grid" id="libGrid"></div>
-        <button type="button" class="btn sec-d block" id="libMore" hidden>Ver más</button>
+        <button type="button" class="btn sec block" id="libMore" hidden>Ver más</button>
         <p class="info warn">Todos los clips de Commons permiten uso comercial, pero muchos exigen citar al autor (CC BY) o compartir igual (CC BY-SA). StickerSound te muestra la fuente y la licencia: revísalas antes de vender. Pueden aparecer personas o marcas que tengan otros derechos.</p>`;
     },
     afterPanel() { paintGrid(); },

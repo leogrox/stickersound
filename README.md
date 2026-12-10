@@ -5,7 +5,8 @@ Sitio estático: sin servidor ni dependencias. Todo el video y audio se procesa 
 
 ```
 index.html          punto de entrada
-css/styles.css      diseño (blanco, negro y verde) y adaptación móvil/táctil
+css/styles.css      diseño (líneas rectas y rejilla, tema morado), editor oscuro y adaptación móvil/táctil
+css/fonts/          IBM Plex Sans y Mono autoalojadas (licencia SIL OFL 1.1 en css/fonts/OFL.txt)
 js/core.js          utilidades
 js/engine.js        MOTOR (no modificar): sonidos, dibujo, grabación, clip→WebP/MP4, empaquetador de WebP animado
 js/share.js         envío a WhatsApp (Web Share) y descarga
@@ -19,6 +20,7 @@ js/market.js        inicio, explorar, ficha de pack, creadores, carrito, entrega
 js/app.js           router y eventos globales
 lab.html            laboratorio para probar cómo recibe WhatsApp los archivos compartidos
 tests/e2e.js        pruebas de extremo a extremo (Playwright, ffmpeg, Pillow)
+tests/contrast.py   comprueba el contraste WCAG AA de los pares de color del diseño (lee los tokens de :root)
 tests/capture-stubs.js  dobles del reproductor de YouTube y de getDisplayMedia para probar la captura
 tests/native-stub.js    doble del puente de la app (implementa android/bridge-api.json) para probar la web sin teléfono
 tests/verify_wa_pack.py comprueba un pack contra las reglas del validador oficial de WhatsApp (Pillow)
@@ -27,7 +29,9 @@ downloads/          APK publicado: stickersound.apk y latest.json (versión, tam
 ```
 
 Ejecutar: `python3 -m http.server 8000` y abrir `http://localhost:8000`. En un móvil hace falta HTTPS para compartir archivos.
-Probar: `node tests/e2e.js` (capturas en `SHOTS=<carpeta>`).
+Probar: `node tests/e2e.js` (capturas en `SHOTS=<carpeta>`) y `python3 tests/contrast.py`.
+
+Diseño: sistema propio inspirado en la disciplina visual del sistema Carbon de IBM (esquinas sin redondear, rejilla de líneas finas de 1 px, escala de espaciado de 2 px, cabecera de 48 px, IBM Plex) con una paleta morada; no es un producto de IBM ni usa sus marcas. Los colores y medidas son variables CSS en `:root`. Las tipografías se sirven desde `css/fonts/` (sin CDN ni peticiones a terceros). El editor usa un gris neutro para juzgar bien los colores del sticker. Accesibilidad: `tests/contrast.py` verifica 50 pares de color a AA, y una auditoría con axe-core (reglas WCAG 2.x A/AA y buenas prácticas, sin añadirlo al proyecto) no dio infracciones en ninguna página ni panel del Studio, en escritorio y móvil; eso no sustituye una prueba manual con lector de pantalla.
 
 Video por enlace: el Studio acepta el enlace directo a un archivo (.mp4, .webm…) solo si su servidor permite CORS; páginas como YouTube, TikTok o Instagram no sirven como archivo.
 

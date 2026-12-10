@@ -18,23 +18,18 @@ function addToCart(id) { if (!cart.includes(id)) cart.push(id); saveCart(); toas
 function viewInicio() {
   const feat = searchPacks({ cat: market.homeCat }).slice(0, 4);
   app.innerHTML = `
-  <section class="hero">
+  <section class="hero band" aria-labelledby="heroTitle">
     <div class="hero-l">
-      <span class="pill-tag">${icon("audio", 16)}Stickers + Sonido</span>
-      <h1>Convierte cualquier momento en un <em>sticker.</em></h1>
+      <span class="pill-tag">${icon("audio", 16)}Stickers + sonido</span>
+      <h1 id="heroTitle">Convierte cualquier momento en un <em>sticker.</em></h1>
       <p class="lead">Compra packs. Crea stickers animados con sonido a partir de tus videos.</p>
       <div class="cta">
         <a class="btn xl" href="#studio">${icon("sparkle", 22)}Crear sticker</a>
         <a class="btn xl sec" href="#explorar">${icon("store", 22)}Explorar packs</a>
       </div>
-      <ul class="perks">
-        <li>${icon("bolt", 26)}<div><strong>Editor profesional</strong><span>Video → Sticker</span></div></li>
-        <li>${icon("layers", 26)}<div><strong>Tienda de packs</strong><span>Compra y recibe</span></div></li>
-        <li>${icon("lock", 26)}<div><strong>Privado</strong><span>En tu navegador</span></div></li>
-      </ul>
     </div>
-    <a class="hero-r" href="#studio" aria-label="Abrir el Sticker Studio">
-      <div class="mock"><div class="mock-top">${logoMark(22)}<strong>Editor de Sticker</strong><span class="mock-gen">Generar sticker</span></div>
+    <a class="hero-r" href="#studio"><span class="sr">Abrir el Sticker Studio</span>
+      <div class="mock" aria-hidden="true"><div class="mock-top">${logoMark(22)}<strong>Editor de Sticker</strong><span class="mock-gen">Generar sticker</span></div>
         <div class="mock-body">
           <div class="mock-tools">${["video", "image", "crop", "text", "audio"].map((i, n) => `<span class="${n ? "" : "on"}">${icon(i, 18)}</span>`).join("")}</div>
           <div class="mock-mid"><div class="mock-pane"><canvas id="hcA" width="256" height="256"></canvas></div><div class="mock-pane checker"><canvas id="hcB" width="256" height="256"></canvas></div></div>
@@ -43,33 +38,41 @@ function viewInicio() {
         <div class="mock-tl"><canvas id="hcS" height="40"></canvas><canvas id="hcW" height="36"></canvas></div>
       </div>
     </a>
+    <ul class="perks">
+      <li>${icon("bolt", 26)}<div><strong>Editor profesional</strong><span>Video → Sticker</span></div></li>
+      <li>${icon("layers", 26)}<div><strong>Tienda de packs</strong><span>Compra y recibe</span></div></li>
+      <li>${icon("lock", 26)}<div><strong>Privado</strong><span>En tu navegador</span></div></li>
+    </ul>
   </section>
 
-  <section class="steps">
-    <div class="step">${icon("video", 28)}<div><strong>1. Sube tu video</strong><span>Clip corto (MP4, MOV, WebM)</span></div></div>${icon("arrow", 20)}
-    <div class="step">${icon("crop", 28)}<div><strong>2. Edita y ajusta</strong><span>Recorta, añade texto y elige el tramo con su audio</span></div></div>${icon("arrow", 20)}
-    <div class="step">${icon("share", 28)}<div><strong>3. Envíalo a WhatsApp</strong><span>Animación y audio, cada uno en su archivo</span></div></div>
-    <a class="step creators" href="#creadores">${icon("users", 30)}<div><strong>Para creadores</strong><span>Crea packs con el Studio</span></div></a>
+  <section class="sec" aria-labelledby="stepsTitle">
+    <div class="sec-head"><h2 id="stepsTitle">Cómo funciona</h2></div>
+    <div class="steps">
+      <div class="step"><span class="step-n" aria-hidden="true">01</span><div><strong>Sube tu video</strong><span>Clip corto (MP4, MOV, WebM)</span></div></div>
+      <div class="step"><span class="step-n" aria-hidden="true">02</span><div><strong>Edita y ajusta</strong><span>Recorta, añade texto y elige el tramo con su audio</span></div></div>
+      <div class="step"><span class="step-n" aria-hidden="true">03</span><div><strong>Envíalo a WhatsApp</strong><span>Animación y audio, cada uno en su archivo</span></div></div>
+      <a class="step creators" href="#creadores">${icon("users", 30)}<div><strong>Para creadores</strong><span>Crea packs con el Studio</span></div></a>
+    </div>
   </section>
 
-  <section class="sec">
-    <div class="sec-head"><h2>Packs destacados</h2>${chips(HOME_CATS, market.homeCat, "hcat")}</div>
+  <section class="sec" aria-labelledby="featTitle">
+    <div class="sec-head"><h2 id="featTitle">Packs destacados</h2><a class="more-link" href="#explorar">Ver todo el catálogo${icon("arrow", 16)}</a></div>
+    ${chips(HOME_CATS, market.homeCat, "hcat")}
     <div class="pack-grid">${feat.length ? feat.map(packCard).join("") : `<p class="empty">No hay packs en esta categoría todavía.</p>`}</div>
-    <p class="more"><a href="#explorar">Ver todo el catálogo ${icon("arrow", 16)}</a></p>
   </section>`;
   paintHero();
 }
 function paintHero() {
   const st = { emoji: "😎", text: "", id: "hero" };
   const a = $("#hcA"), b = $("#hcB"); if (!a) return;
-  const ga = a.getContext("2d"); ga.fillStyle = "#1c2420"; ga.fillRect(0, 0, 256, 256);
+  const ga = a.getContext("2d"); ga.fillStyle = "#262626"; ga.fillRect(0, 0, 256, 256);
   const big = stickerCanvas(st, 0.1); ga.drawImage(big, 28, 20, 200, 200);
   b.getContext("2d").drawImage(stickerCanvas({ ...st, emoji: "😎", text: "¡LISTO!" }, 0.1), 0, 0, 256, 256);
   const s = $("#hcS"), w = $("#hcW"), W = s.clientWidth || 360, dpr = 2;
   s.width = W * dpr; s.height = 40 * dpr; w.width = W * dpr; w.height = 36 * dpr;
   const gs = s.getContext("2d"), n = 12, cw = (W * dpr) / n;
   for (let i = 0; i < n; i++) gs.drawImage(stickerCanvas(st, i * 0.08), i * cw, 0, cw, 40 * dpr);
-  const pk = peaksOf([synth("fanfarria")], 140), gw = w.getContext("2d"); gw.fillStyle = "#b9f23d";
+  const pk = peaksOf([synth("fanfarria")], 140), gw = w.getContext("2d"); gw.fillStyle = "#be95ff";
   const bw = (W * dpr) / pk.length;
   pk.forEach((p, i) => { const h = Math.max(3, p * 34 * dpr); gw.fillRect(i * bw, (36 * dpr - h) / 2, bw * 0.6, h); });
 }
@@ -78,12 +81,12 @@ function paintHero() {
 function viewExplorar() {
   const list = searchPacks(market);
   app.innerHTML = `
-    <section class="sec page-head"><h1>Explorar packs</h1>
-      <p class="mut">Packs de stickers con sonido. Toca un sticker dentro del pack para escucharlo antes de comprar.</p></section>
+    <section class="page-head band"><h1>Explorar packs</h1>
+      <p>Packs de stickers con sonido. Toca un sticker dentro del pack para escucharlo antes de comprar.</p></section>
     <section class="sec">
       ${chips(EXPLORE_CATS, market.cat, "cat")}
       <div class="toolbar"><span class="mut" id="resCount">${list.length} ${list.length === 1 ? "pack" : "packs"}${market.q ? ` para “${esc(market.q)}”` : ""}</span>
-        <label class="sortl">Ordenar <select id="sort"><option value="destacados">Destacados</option><option value="nuevos">Nuevos primero</option><option value="precio_asc">Precio: menor a mayor</option><option value="precio_desc">Precio: mayor a menor</option></select></label></div>
+        <label class="sortl" for="sort">Ordenar<select id="sort"><option value="destacados">Destacados</option><option value="nuevos">Nuevos primero</option><option value="precio_asc">Precio: menor a mayor</option><option value="precio_desc">Precio: mayor a menor</option></select></label></div>
       <div class="pack-grid" id="packGrid">${list.map(packCard).join("") || `<p class="empty">No encontramos packs${market.q ? ` para “${esc(market.q)}”` : ""}. Prueba con otra palabra o categoría.</p>`}</div>
     </section>`;
   $("#sort").value = market.sort;
@@ -137,13 +140,13 @@ function viewCreador(id) {
 }
 function viewCreadores() {
   app.innerHTML = `
-    <section class="sec page-head"><h1>Para creadores</h1>
+    <section class="page-head band"><h1>Para creadores</h1>
       <p class="lead2">Crea stickers con sonido a partir de tus videos y llévalos a WhatsApp. Todo funciona en tu navegador.</p>
       <div class="cta"><a class="btn xl" href="#studio">${icon("sparkle", 22)}Abrir el Sticker Studio</a></div></section>
     <section class="sec cols3">
-      <div class="info-card">${icon("video", 28)}<h3>Hoy puedes</h3><ul><li>Convertir un clip en sticker animado (WebP) o en video con sonido</li><li>Recortar el tramo, encuadrar y añadir texto</li><li>Exportar el audio por separado (WAV)</li></ul></div>
-      <div class="info-card">${icon("lock", 28)}<h3>Privado por diseño</h3><ul><li>Tus clips no salen de tu dispositivo</li><li>Sin cuenta ni subida a servidores</li></ul></div>
-      <div class="info-card soon">${icon("coin", 28)}<h3>Todavía no disponible</h3><ul><li>Publicar y vender tus packs en el marketplace</li><li>Cuentas, cobros y estadísticas de ventas</li></ul><span class="mut small">Requiere servidor y pasarela de pago; no está construido.</span></div>
+      <div class="info-card">${icon("video", 28)}<h2>Hoy puedes</h2><ul><li>Convertir un clip en sticker animado (WebP) o en video con sonido</li><li>Recortar el tramo, encuadrar y añadir texto</li><li>Exportar el audio por separado (WAV)</li></ul></div>
+      <div class="info-card">${icon("lock", 28)}<h2>Privado por diseño</h2><ul><li>Tus clips no salen de tu dispositivo</li><li>Sin cuenta ni subida a servidores</li></ul></div>
+      <div class="info-card soon">${icon("coin", 28)}<h2>Todavía no disponible</h2><ul><li>Publicar y vender tus packs en el marketplace</li><li>Cuentas, cobros y estadísticas de ventas</li></ul><span class="mut small">Requiere servidor y pasarela de pago; no está construido.</span></div>
     </section>
     <section class="sec"><div class="sec-head"><h2>Perfiles de ejemplo</h2><span class="mut">Así se verá el catálogo de cada creador</span></div>
       <div class="creator-grid">${CREATORS.map((c) => { const { ps, st } = creatorStats(c); return `
@@ -155,17 +158,20 @@ function viewCreadores() {
 function viewCarrito() {
   const items = cart.map(packById).filter(Boolean), total = items.reduce((a, p) => a + p.price, 0), saved = store.get("buyer", {});
   app.innerHTML = `
-    <section class="sec page-head"><h1>Carrito</h1></section>
+    <section class="page-head band"><h1>Carrito</h1></section>
     ${items.length ? `<section class="cart-grid">
-      <div class="card">${items.map((p) => `
-        <div class="line"><span class="mini-cover" style="background:${p.bg}"><img alt="" src="${mini(p.stickers[0])}"></span>
-          <div class="grow"><strong>${esc(p.name)}</strong><div class="mut">${p.stickers.length} stickers</div></div>
-          <span class="price">${money(p.price)}</span><button class="btn sec sm" data-del="${p.id}" aria-label="Quitar ${esc(p.name)}">${icon("trash", 16)}</button></div>`).join("")}
-        <div class="line total"><strong>Total</strong><strong class="price">${money(total)}</strong></div></div>
+      <div class="dt-wrap"><table class="dt"><caption class="sr">Packs en tu carrito</caption>
+        <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Precio</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
+        <tbody>${items.map((p) => `
+          <tr><td><div class="dt-pack"><span class="mini-cover" style="background:${p.bg}"><img alt="" src="${mini(p.stickers[0])}"></span>
+            <div><strong>${esc(p.name)}</strong><div class="mut small">${p.stickers.length} stickers</div></div></div></td>
+            <td class="num price">${money(p.price)}</td>
+            <td class="act"><button type="button" class="btn ghost sm" data-del="${p.id}" aria-label="Quitar ${esc(p.name)}">${icon("trash", 16)}</button></td></tr>`).join("")}</tbody>
+        <tfoot><tr><th scope="row">Total</th><td class="num price">${money(total)}</td><td></td></tr></tfoot></table></div>
       <form class="card" id="checkout"><h2>Tus datos</h2>
-        <label class="lbl">Correo (para el recibo)</label><input name="email" type="email" required value="${esc(saved.email || "")}">
-        <label class="lbl">Tu número de WhatsApp con código de país</label><input name="phone" inputmode="tel" required placeholder="+57 300 123 4567" value="${esc(saved.phone || "")}">
-        <div class="notice">${icon("info", 16)}<span><strong>Pago de demostración.</strong> No se cobra nada y el pedido se guarda solo en este navegador. Para cobrar de verdad hace falta una pasarela de pago y un servidor.</span></div>
+        <label class="lbl" for="ckEmail">Correo (para el recibo)</label><input id="ckEmail" name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="${esc(saved.email || "")}">
+        <label class="lbl" for="ckPhone">Tu número de WhatsApp con código de país</label><input id="ckPhone" name="phone" inputmode="tel" required autocomplete="tel" placeholder="+57 300 123 4567" value="${esc(saved.phone || "")}">
+        <div class="notice warn">${icon("info", 16)}<span><strong>Pago de demostración.</strong> No se cobra nada y el pedido se guarda solo en este navegador. Para cobrar de verdad hace falta una pasarela de pago y un servidor.</span></div>
         <button class="btn xl block">Confirmar pedido de prueba · ${money(total)}</button></form>
     </section>` : `<div class="card empty">Tu carrito está vacío. <a href="#explorar">Explorar packs</a></div>`}`;
 }
@@ -186,7 +192,7 @@ function viewEntrega(orderId) {
   if (!order) { app.innerHTML = `<div class="card empty">Pedido no encontrado. <a href="#explorar">Volver al catálogo</a></div>`; return; }
   const packs = order.packs.map(packById).filter(Boolean);
   app.innerHTML = `
-    <section class="sec page-head"><h1>¡Gracias! 🎉</h1><p class="mut">Pedido <strong>${esc(orderId)}</strong> · ${esc(order.email)} · pedido de demostración</p></section>
+    <section class="page-head band"><h1>¡Gracias!</h1><p>Pedido <strong>${esc(orderId)}</strong> · ${esc(order.email)} · pedido de demostración</p></section>
     <section class="card"><h2>Guarda esta página en tu WhatsApp</h2>
       <a class="btn xl block" href="${waLink(order.phone, `Mis stickers StickerSound (pedido ${orderId}): ${location.href}`)}" target="_blank" rel="noopener">Enviar el enlace a mi chat de WhatsApp</a>
       <p class="mut small">Abre tu chat contigo mismo con el enlace de esta página, para volver cuando quieras desde el móvil.</p></section>
@@ -205,7 +211,7 @@ const APK_DIR = "downloads/";
 function viewAndroid() {
   const inApp = nativeApp();
   app.innerHTML = `
-    <section class="sec page-head"><h1>App para Android</h1>
+    <section class="page-head band"><h1>App para Android</h1>
       <p class="lead2">Añade los packs a WhatsApp con un botón, igual que las apps de stickers: quedan en tu teclado de stickers.</p></section>
     ${inApp ? `<div class="notice">${icon("check", 16)}<span>Ya estás usando la app de StickerSound.</span></div>` : `
     <section class="card apk"><h2>Descargar</h2>
@@ -214,16 +220,16 @@ function viewAndroid() {
       <a class="btn xl" id="apkBtn" href="${APK_DIR}stickersound.apk" download hidden>${icon("download", 22)}Descargar la app (APK)</a>
       <p class="mut small">Es un archivo APK: se instala fuera de Google Play. Android pedirá permiso para instalar desde este navegador.</p></section>`}
     <section class="sec cols3">
-      <div class="info-card">${icon("download", 28)}<h3>Cómo se instala</h3><ol>
+      <div class="info-card">${icon("download", 28)}<h2>Cómo se instala</h2><ol>
         <li>Descarga el APK desde esta página en tu teléfono Android.</li>
         <li>Ábrelo. Si Android lo pide, permite «instalar apps desconocidas» a tu navegador.</li>
         <li>Abre StickerSound, haz un pedido de prueba y, en la entrega, toca «Añadir pack a WhatsApp».</li></ol></div>
-      <div class="info-card">${icon("share", 28)}<h3>Qué hace</h3><ul>
+      <div class="info-card">${icon("share", 28)}<h2>Qué hace</h2><ul>
         <li>Muestra esta misma web dentro de la app.</li>
         <li>Añade los packs a WhatsApp o WhatsApp Business con la API oficial de apps de stickers.</li>
         <li>Comparte y guarda los archivos desde la app (se guardan en Descargas/StickerSound).</li>
         <li>Todo se procesa en el teléfono: tus clips no se suben a ningún servidor.</li></ul></div>
-      <div class="info-card soon">${icon("info", 28)}<h3>Límites de esta versión</h3><ul>
+      <div class="info-card soon">${icon("info", 28)}<h2>Límites de esta versión</h2><ul>
         <li>Versión de prueba: aún sin validar en teléfonos reales con WhatsApp.</li>
         <li>Solo Android. En iPhone haría falta una app de iOS (se compila con un Mac y una cuenta de desarrollador de Apple) y no existe todavía.</li>
         <li>Los packs añadidos así son imágenes sin sonido: la interfaz oficial de WhatsApp para apps de stickers no incluye audio. El sonido se entrega aparte.</li></ul></div>

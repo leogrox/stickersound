@@ -1,20 +1,18 @@
 /* Catálogo de demostración: packs y perfiles de ejemplo hechos con el propio motor (emoji + sonido sintetizado). */
 
 const CREATORS = [
-  { id: "estudio", name: "Estudio StickerSound", handle: "@estudio", emoji: "🎛️", color: "#16a34a",
+  { id: "estudio", name: "Estudio StickerSound", handle: "@estudio", emoji: "🎛️", color: "#8a3ffc",
     bio: "Packs de reacciones y humor para el grupo de WhatsApp, con sonidos sintetizados sin derechos de autor." },
-  { id: "gatolab", name: "Gato Lab", handle: "@gatolab", emoji: "😼", color: "#7c3aed",
+  { id: "gatolab", name: "Gato Lab", handle: "@gatolab", emoji: "😼", color: "#007d79",
     bio: "Animales con mucha actitud: cada sticker lleva un sonido pensado para hacer reír." },
-  { id: "fiestera", name: "Fiestera", handle: "@fiestera", emoji: "🥳", color: "#d97706",
+  { id: "fiestera", name: "Fiestera", handle: "@fiestera", emoji: "🥳", color: "#d02670",
     bio: "Cumpleaños, fútbol, buenos días y todo lo que se comenta en el chat familiar." },
 ];
 const creatorById = (id) => CREATORS.find((c) => c.id === id);
 
 const PACK_CATS = ["Reacciones", "Animales", "Frases", "Emoticones", "Trabajo", "Amor", "Deportes"];
-const BG = {
-  violeta: "linear-gradient(135deg,#c7b8ff,#8fa8ff)", verde: "linear-gradient(135deg,#bff0c8,#7fd6a0)",
-  azul: "linear-gradient(135deg,#bfe3ff,#7cc0f5)", amarillo: "linear-gradient(135deg,#fff3a6,#ffd24d)",
-  rosa: "linear-gradient(135deg,#ffd0dc,#ff9db7)", naranja: "linear-gradient(135deg,#ffe0bd,#ffb36b)", gris: "linear-gradient(135deg,#e3e8e5,#c5cec8)",
+const BG = { // tonos planos de la paleta (nivel 20)
+  violeta: "#e8daff", verde: "#a7f0ba", azul: "#d0e2ff", amarillo: "#fcf4d6", rosa: "#ffd6e8", naranja: "#ffd9be", gris: "#e0e0e0",
 };
 const PACKS = [
   { id: "reacciones", name: "Reacciones épicas", cat: "Reacciones", creator: "estudio", price: 1.99, bg: BG.violeta, nuevo: false,

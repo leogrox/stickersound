@@ -19,13 +19,13 @@ function peaksOf(chans, bins = 480) {
 }
 const bufPeaks = (ab) => peaksOf(Array.from({ length: ab.numberOfChannels }, (_, i) => ab.getChannelData(i)));
 
-function drawWave(c, peaks, { color = "#b9f23d", from = 0, to = 1, empty = "" } = {}) {
+function drawWave(c, peaks, { color = "#be95ff", from = 0, to = 1, empty = "" } = {}) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
   if (!w || !h) return;
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const g = c.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
   if (!peaks) {
-    g.fillStyle = "#8d9a92"; g.font = "13px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "#8d8d8d"; g.font = "13px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     if (empty) g.fillText(empty, w / 2, h / 2); return;
   }
   g.fillStyle = color;
@@ -156,9 +156,9 @@ function viewStudio() {
   <div class="studio-wrap">
     <div class="studio" id="studio">
       <div class="st-top">
-        <div class="st-ttl">${logoMark(30)}<strong>Editor de Sticker</strong></div>
+        <div class="st-ttl">${logoMark(30)}<h1>Editor de Sticker</h1></div>
         <span class="st-priv">${icon("lock", 14)} Se procesa en tu navegador</span>
-        <button class="btn lime gen" type="button">${icon("sparkle", 18)}Generar sticker</button>
+        <button class="btn gen" type="button">${icon("sparkle", 18)}Generar sticker</button>
       </div>
       <nav class="st-tools" id="tools" aria-label="Herramientas">${TOOLS.map((t) => `
         <button type="button" class="tool" data-tool="${t.id}" ${t.soon ? 'aria-disabled="true"' : ""}>${icon(t.icon, 22)}<span>${t.label}</span>${t.soon ? "<em>Pronto</em>" : ""}</button>`).join("")}</nav>
@@ -175,7 +175,7 @@ function viewStudio() {
         <div class="tl-time"><strong id="tlRange">0:00.0 – 0:00.0</strong><span id="tlTotal"></span></div>
       </div>
     </div>
-    <div class="gen-bar"><button class="btn lime block gen" type="button">${icon("sparkle", 18)}Generar sticker</button></div>
+    <div class="gen-bar"><button class="btn block gen" type="button">${icon("sparkle", 18)}Generar sticker</button></div>
     <section class="results" id="results"><div class="res-head"><h2>Exportaciones</h2><p class="mut">Cada archivo se genera en tu navegador. Envíalo a tu WhatsApp o descárgalo.</p></div><div class="res-grid" id="resGrid"></div></section>
   </div>`;
   document.body.classList.add("route-studio");
@@ -269,49 +269,49 @@ function viewStudio() {
   }
   function renderPanel() {
     const p = $("#toolPanel"), t = S.tool, c = S.cur, o = S.o;
-    const head = (h, sub) => `<h3>${h}</h3>${sub ? `<p class="sub">${sub}</p>` : ""}`;
+    const head = (h, sub) => `<h2>${h}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}`;
     let html = "";
     if (t === "captura") { p.innerHTML = cap.panel(); cap.afterPanel(); return; }
     if (t === "biblioteca") html = lib.panel();
     else if (t === "video") {
       html = head("Video", "Convierte un clip en sticker. El sonido del clip se conserva.") +
-        `<label class="btn lime block" for="fileVideo">${icon("upload", 18)}${S.v ? "Cambiar video" : "Elegir clip o video"}</label>
+        `<label class="btn block" for="fileVideo">${icon("upload", 18)}${S.v ? "Cambiar video" : "Elegir clip o video"}</label>
          <label class="lbl" for="urlIn">O pega el enlace directo a un video (.mp4, .webm…)</label>
-         <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn lime" id="urlGo">Cargar</button></div>
+         <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn" id="urlGo">Cargar</button></div>
          <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven aquí (para YouTube usa Capturar). Usa solo videos que tengas derecho a usar.</p>
          <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>
          ${S.v && S.source ? `<p class="info src" id="vSource">${attribHtml(S.source)}</p>` : ""}`;
     } else if (t === "imagen") {
       html = head("Imagen o emoji", "Crea un sticker con una imagen y un sonido.") +
-        `<label class="btn lime block" for="fileImg">${icon("image", 18)}${c.img ? "Cambiar imagen" : "Elegir imagen"}</label>
-         <label class="lbl">O usa un emoji</label><input data-k="emoji" value="${esc(c.emoji)}" maxlength="8" aria-label="Emoji">
+        `<label class="btn block" for="fileImg">${icon("image", 18)}${c.img ? "Cambiar imagen" : "Elegir imagen"}</label>
+         <label class="lbl" for="optEmoji">O usa un emoji</label><input id="optEmoji" data-k="emoji" value="${esc(c.emoji)}" maxlength="8">
          <p class="info">${S.mode === "image" ? "Modo imagen activo." : "Al elegir una imagen cambias al modo imagen."}</p>`;
     } else if (t === "recortar") {
       html = head("Recortar", "Encuadre cuadrado de 512 × 512 px.") + (S.mode === "video" ?
-        `<label class="lbl">Zoom <b id="zoomV">${o.zoom.toFixed(2)}×</b></label><input type="range" data-k="zoom" min="1" max="3" step="0.05" value="${o.zoom}">
-         <div class="two"><div><label class="lbl">Mover ↔</label><input type="range" data-k="panX" min="-1" max="1" step="0.05" value="${o.panX}"></div>
-         <div><label class="lbl">Mover ↕</label><input type="range" data-k="panY" min="-1" max="1" step="0.05" value="${o.panY}"></div></div>
+        `<label class="lbl" for="optZoom">Zoom <b id="zoomV">${o.zoom.toFixed(2)}×</b></label><input id="optZoom" type="range" data-k="zoom" min="1" max="3" step="0.05" value="${o.zoom}">
+         <div class="two"><div><label class="lbl" for="optPanX">Mover ↔</label><input id="optPanX" type="range" data-k="panX" min="-1" max="1" step="0.05" value="${o.panX}"></div>
+         <div><label class="lbl" for="optPanY">Mover ↕</label><input id="optPanY" type="range" data-k="panY" min="-1" max="1" step="0.05" value="${o.panY}"></div></div>
          <label class="chk"><input type="checkbox" data-k="round" ${o.round ? "checked" : ""}> Esquinas redondeadas</label>` :
         `<p class="info">El encuadre manual está disponible para video. Las imágenes se ajustan solas al cuadrado.</p>`);
     } else if (t === "texto") {
       html = head("Texto", "Aparece en la parte inferior del sticker.") +
-        `<label class="lbl">Texto</label><input data-k="text" maxlength="24" placeholder="¡NOOO!" value="${esc(S.mode === "video" ? o.text : c.text)}">
-         <label class="lbl">Color</label><input type="color" data-k="color" value="${S.mode === "video" ? o.color : c.color}" class="colorin">`;
+        `<label class="lbl" for="optText">Texto</label><input id="optText" data-k="text" maxlength="24" placeholder="¡NOOO!" value="${esc(S.mode === "video" ? o.text : c.text)}">
+         <label class="lbl" for="optColor">Color</label><input id="optColor" type="color" data-k="color" value="${S.mode === "video" ? o.color : c.color}" class="colorin">`;
     } else if (t === "audio") {
       if (S.mode === "video") {
         html = head("Audio", "Se usa el sonido del tramo seleccionado.") +
           `<p class="info">${S.v ? (S.audio ? "El clip tiene audio." : "Este clip no tiene audio: el sticker saldrá mudo.") : "Elige primero un video."}</p>` + trimInputs();
       } else {
         html = head("Audio", "Elige el sonido del sticker.") +
-          `<label class="lbl">Sonido</label><select data-k="sound">${Object.entries(SOUNDS).map(([k, s]) => `<option value="${k}" ${c.sound === k ? "selected" : ""}>${s.label}</option>`).join("")}<option value="file" ${c.sound === "file" ? "selected" : ""}>Audio de un archivo o clip…</option></select>` +
-          (c.sound === "file" ? `<label class="btn sec-d block" for="fileAudio">${icon("upload", 18)}${c.custom ? "Cambiar audio" : "Elegir audio"}</label>` + (c.custom ? trimInputs() : "") : "");
+          `<label class="lbl" for="optSound">Sonido</label><select id="optSound" data-k="sound">${Object.entries(SOUNDS).map(([k, s]) => `<option value="${k}" ${c.sound === k ? "selected" : ""}>${s.label}</option>`).join("")}<option value="file" ${c.sound === "file" ? "selected" : ""}>Audio de un archivo o clip…</option></select>` +
+          (c.sound === "file" ? `<label class="btn sec block" for="fileAudio">${icon("upload", 18)}${c.custom ? "Cambiar audio" : "Elegir audio"}</label>` + (c.custom ? trimInputs() : "") : "");
       }
     }
     p.innerHTML = html + `<input id="fileVideo" type="file" accept="video/*" hidden><input id="fileImg" type="file" accept="image/*" hidden><input id="fileAudio" type="file" accept="audio/*,video/*" hidden>`;
     if (t === "biblioteca") lib.afterPanel();
   }
-  const trimInputs = () => `<div class="two"><div><label class="lbl">Inicio (s)</label><input id="numStart" type="number" step="0.05" min="0" data-k="start"></div>
-      <div><label class="lbl">Duración (s)</label><input id="numDur" type="number" step="0.05" min="0.5" data-k="dur"></div></div>`;
+  const trimInputs = () => `<div class="two"><div><label class="lbl" for="numStart">Inicio (s)</label><input id="numStart" type="number" step="0.05" min="0" data-k="start"></div>
+      <div><label class="lbl" for="numDur">Duración (s)</label><input id="numDur" type="number" step="0.05" min="0.5" data-k="dur"></div></div>`;
 
   function renderOpts() {
     const mp4 = videoMime(), ext = mp4 ? (mp4.startsWith("video/mp4") ? "MP4" : "WebM") : "";
@@ -323,7 +323,7 @@ function viewStudio() {
     ];
     if (!opts.find((x) => x[0] === S.fmt)[2]) S.fmt = (opts.find((x) => x[2]) || opts[0])[0];
     $("#expOpts").innerHTML = `
-      <h3>Opciones</h3>
+      <h2>Opciones</h2>
       <label class="lbl">Formato</label>
       <select data-k="fmt" aria-label="Formato de exportación">${opts.map(([v, l, ok]) => `<option value="${v}" ${S.fmt === v ? "selected" : ""} ${ok ? "" : "disabled"}>${l}${ok ? "" : " — no disponible"}</option>`).join("")}</select>
       <label class="lbl">Audio (vista previa)</label>

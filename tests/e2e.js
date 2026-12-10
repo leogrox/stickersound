@@ -47,6 +47,8 @@ async function newPage(browser, opts = {}) {
     /* ================= ESCRITORIO ================= */
     console.log("\n▶ Escritorio · inicio y marketplace");
     let p = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    const external = [];
+    p.on("request", (r) => { const u = r.url(); if (!u.startsWith(URL) && !/^(data|blob):/.test(u)) external.push(u); });
     await p.goto(URL);
     ok("inicio muestra las dos acciones principales", (await p.locator('.hero .cta a:has-text("Crear sticker"), .hero .cta a:has-text("Explorar packs")').count()) === 2);
     ok("ilustración del editor dibujada con el motor", (await canvasHasInk(p, "#hcB")) && (await canvasHasInk(p, "#hcW")));
@@ -55,6 +57,15 @@ async function newPage(browser, opts = {}) {
     ok("filtro de inicio por categoría", (await p.locator(".pack-card").count()) === 1);
     await shot(p, `${OUT}/desktop-inicio.png`);
     ok("sin desbordamiento horizontal", await noOverflow(p));
+    const dsg = await p.evaluate(async () => {
+      await document.fonts.ready;
+      const h = document.querySelector("#siteHeader"), cs = getComputedStyle(h), btn = document.querySelector(".hero .btn");
+      return { fonts: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")), hh: Math.round(h.getBoundingClientRect().height), pos: cs.position,
+        body: getComputedStyle(document.body).fontFamily, round: getComputedStyle(btn).borderTopLeftRadius };
+    });
+    ok("tipografía IBM Plex (Sans y Mono) cargada desde el propio sitio", dsg.fonts.includes("IBM Plex Sans") && dsg.fonts.includes("IBM Plex Mono") && /IBM Plex Sans/.test(dsg.body), JSON.stringify(dsg.fonts));
+    ok("cabecera de 48 px fija arriba", dsg.hh === 48 && dsg.pos === "sticky", `${dsg.hh}px ${dsg.pos}`);
+    ok("el botón principal no tiene esquinas redondeadas", dsg.round === "0px", dsg.round);
 
     await p.goto(URL + "#explorar");
     const total = await p.locator(".pack-card").count();
@@ -83,6 +94,9 @@ async function newPage(browser, opts = {}) {
     ok("carrito suma 1", (await p.textContent("#cartCount")) === "1");
     await p.goto(URL + "#carrito"); await p.fill("[name=email]", "a@b.co"); await p.fill("[name=phone]", "+57 300 123 4567");
     ok("el checkout avisa que es de demostración", (await p.textContent(".notice")).includes("demostración"));
+    const rounded = await p.$$eval("main .btn, main input, main select, main .card, main .notice, main .dt, #siteHeader *, #siteFooter *", (els) => els.filter((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) > 0).map((e) => e.className || e.tagName));
+    ok("carrito, formulario y cabecera: todo con líneas rectas (sin esquinas redondeadas)", rounded.length === 0, rounded.join(","));
+    ok("los campos del formulario tienen etiqueta asociada", await p.$$eval("#checkout input", (els) => els.every((e) => e.labels && e.labels.length === 1)));
     await p.click("#checkout button"); await p.waitForSelector("[data-vid]");
     ok("entrega muestra los stickers del pedido", (await p.locator("[data-vid]").count()) === 6);
     await p.click('[data-wav]'); await p.click('[data-webp]'); await p.click('[data-vid]');
@@ -92,6 +106,7 @@ async function newPage(browser, opts = {}) {
     await shot(p, `${OUT}/desktop-entrega.png`);
     await p.goto(URL + "#creadores"); ok("página Para creadores", (await p.locator(".creator-card").count()) === 3);
     await shot(p, `${OUT}/desktop-creadores.png`);
+    ok("la tienda no pide nada a terceros (ni tipografías ni scripts)", external.length === 0, external.join(" "));
     ok("sin errores de consola en el marketplace", p.errs.length === 0, p.errs.join("|"));
     await p.context().close();
 
@@ -121,6 +136,19 @@ async function newPage(browser, opts = {}) {
     await p.locator(".tl-h.l").focus(); await p.keyboard.press("ArrowRight");
     ok("teclado: la flecha → ajusta el asa izquierda", (await p.evaluate(() => window.__studio.o.start)) > w2.start);
 
+    const unlabeled = [];
+    const scan = async (tools, tag) => {
+      for (const t of tools) {
+        await p.click(`[data-tool="${t}"]`);
+        const bad = await p.$$eval("#toolPanel input:not([hidden]), #toolPanel select, #expOpts input, #expOpts select", (els) => els.filter((e) => !(e.labels && e.labels.length) && !e.getAttribute("aria-label")).map((e) => e.id || e.dataset.k || e.type));
+        unlabeled.push(...bad.map((x) => `${tag}${t}:${x}`));
+      }
+    };
+    await scan(["video", "biblioteca", "captura", "recortar", "texto", "audio"], "");
+    await scan(["imagen", "texto", "audio"], "imagen/");
+    await p.click('[data-tool="video"]'); // vuelve al modo video para seguir con la prueba
+    ok("Studio: todos los controles de todos los paneles tienen nombre accesible", unlabeled.length === 0, unlabeled.join(","));
+    ok("Studio: la página tiene un único h1", (await p.locator("h1").count()) === 1);
     await p.click('[data-tool="recortar"]'); await p.$eval('[data-k="zoom"]', (e) => { e.value = 1.6; e.dispatchEvent(new Event("input", { bubbles: true })); });
     await p.click('[data-tool="texto"]'); await p.fill('[data-k="text"]', "noooo");
     await p.click('[data-tool="audio"]');
