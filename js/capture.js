@@ -67,11 +67,14 @@ const YT_ERRORS = {
 };
 
 /* ---------- Grabación de pantalla / pestaña ---------- */
-const canCapture = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder && videoMime());
+// Para grabar la pantalla se prefiere WebM (el más probado con captura de pestaña); MP4 queda de respaldo. La exportación del motor no cambia.
+const CAP_MIMES = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4"];
+const captureMime = () => (window.MediaRecorder && CAP_MIMES.find((m) => MediaRecorder.isTypeSupported(m))) || null;
+const canCapture = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && captureMime());
 
 // Pide al usuario qué compartir y graba. `cropEl` (opcional) recorta la grabación a ese elemento (Region Capture).
 async function recordDisplay({ cropEl = null, maxSec = CAP_MAX_S, currentTab = false } = {}) {
-  const mime = videoMime(); if (!mime) throw new Error("Este navegador no puede grabar video");
+  const mime = captureMime(); if (!mime) throw new Error("Este navegador no puede grabar video");
   const gdm = (c) => navigator.mediaDevices.getDisplayMedia(c);
   const want = { video: { frameRate: 30, cursor: "never" }, audio: true };
   if (currentTab) Object.assign(want, { preferCurrentTab: true, selfBrowserSurface: "include" });
@@ -82,7 +85,7 @@ async function recordDisplay({ cropEl = null, maxSec = CAP_MAX_S, currentTab = f
   let cropped = false;
   if (cropEl) { try { await vt.cropTo(await CropTarget.fromElement(cropEl)); cropped = true; } catch (e) { cropped = false; } }
   const hasAudio = stream.getAudioTracks().length > 0;
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6 });
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6, audioBitsPerSecond: 128000 });
   const chunks = []; let t0 = 0, limit = 0, finished = false;
   const stop = () => { if (rec.state !== "inactive") rec.stop(); };
   const done = new Promise((resolve, reject) => {
@@ -110,6 +113,20 @@ async function finiteDuration(v) {
   if (!Number.isFinite(v.duration)) throw new Error("No se pudo leer la duración de la captura");
 }
 
+// Si el navegador no abre la captura: pregunta al propio <video> por qué, para mostrarlo en pantalla.
+const MEDIA_ERR = { 1: "cancelado", 2: "red", 3: "decodificación", 4: "formato no compatible" };
+function probeVideo(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement("video"), url = URL.createObjectURL(file);
+    const done = (info) => { clearTimeout(to); URL.revokeObjectURL(url); resolve(info); };
+    const to = setTimeout(() => done({ timeout: true }), 5000);
+    v.muted = true; v.preload = "metadata";
+    v.onloadedmetadata = () => done({ w: v.videoWidth, h: v.videoHeight, dur: v.duration });
+    v.onerror = () => done({ code: v.error && v.error.code, msg: v.error && v.error.message });
+    v.src = url;
+  });
+}
+
 /* ---------- Herramienta «Capturar» del Studio ---------- */
 function captureMsgFromError(e) {
   const n = e && e.name;
@@ -120,7 +137,7 @@ function captureMsgFromError(e) {
 }
 
 function CaptureTool({ onClip, onLock }) {
-  const st = { url: "", id: "", start: "", end: "", msg: "", kind: "", gen: 0, ready: false, busy: false, mode: "tab", dead: false, player: null, frame: null, box: null, ro: null, rec: null, timer: 0 };
+  const st = { url: "", id: "", start: "", end: "", msg: "", kind: "", gen: 0, ready: false, busy: false, mode: "tab", dead: false, player: null, frame: null, box: null, ro: null, rec: null, timer: 0, lastFile: null };
   const q = (s) => document.querySelector(s);
   const PS = () => (window.YT && window.YT.PlayerState) || { ENDED: 0, PLAYING: 1 };
 
@@ -132,6 +149,7 @@ function CaptureTool({ onClip, onLock }) {
     const set = (id, fn) => { const el = q(id); if (el) fn(el); };
     set("#ytGo", (b) => (b.disabled = st.busy));
     set("#ytRec", (b) => { b.disabled = st.busy ? st.mode !== "tab" : !st.ready; b.textContent = st.busy ? "■ Detener captura" : "● Capturar tramo"; b.classList.toggle("stop", st.busy); });
+    set("#ytDl", (b) => (b.hidden = !st.lastFile));
     set("#ytTab", (b) => { b.textContent = st.busy && st.mode === "other" ? "■ Detener captura" : "Grabar otra pestaña o ventana…"; b.disabled = st.busy && st.mode !== "other"; });
     set(".yt-more", (d) => { if (st.busy && st.mode === "other") d.open = true; });
     ["#ytIn", "#ytStart", "#ytEnd", "#ytStartNow", "#ytEndNow"].forEach((id) => set(id, (el) => (el.disabled = st.busy)));
@@ -143,7 +161,7 @@ function CaptureTool({ onClip, onLock }) {
   function fit() {
     if (!st.frame || !st.box) return;
     const bw = st.box.clientWidth, bh = st.box.clientHeight; if (!bw || !bh) return;
-    const w = Math.floor(Math.min(bw, (bh * 16) / 9));
+    const w = Math.max(32, Math.floor(Math.min(bw, (bh * 16) / 9) / 32) * 32);   // múltiplo de 32: ancho y alto siempre pares
     st.frame.style.width = w + "px"; st.frame.style.height = Math.round((w * 9) / 16) + "px";
   }
   function destroyPlayer() {
@@ -193,7 +211,7 @@ function CaptureTool({ onClip, onLock }) {
     let out;
     try { out = await rec.done; } catch (e) { if (st.dead) return; setBusy(false); return setMsg(captureMsgFromError(e), "err"); }
     if (st.dead) return;
-    setBusy(false); st.rec = null; paint();
+    setBusy(false); st.rec = null; st.lastFile = null; paint();
     setMsg(`Captura lista (${clockStr(out.seconds)}). Ajusta el recorte en la línea de tiempo.`, "ok");
     onClip(out.file, { offset, want, hasAudio: out.hasAudio, cropped: out.cropped, cropFailed: expectCrop && !out.cropped, id: st.id });
   }
@@ -292,6 +310,7 @@ function CaptureTool({ onClip, onLock }) {
           <button type="button" class="btn lime block rec-btn" id="ytRec" disabled>● Capturar tramo</button>
         </div>
         <p class="info ${st.kind}" id="ytMsg" role="status">${esc(st.msg || "Pega un enlace de YouTube y pulsa Abrir.")}</p>
+        <button type="button" class="btn sec-d block" id="ytDl" hidden>Descargar la captura para revisarla</button>
         ${noCrop}
         <details class="yt-more"><summary>¿Otro sitio (TikTok, Instagram…)?</summary>
           <p class="info">Abre el video en otra pestaña, pulsa el botón, elige esa pestaña y marca «Compartir audio». Dale play y termina con «Dejar de compartir».</p>
@@ -315,6 +334,14 @@ function CaptureTool({ onClip, onLock }) {
       if (st.rec) st.rec.stop();
       destroyPlayer(); if (st.ro) { st.ro.disconnect(); st.ro = null; }
     },
+    async fail(file, m) {             // el Studio no pudo abrir la captura: se explica y se ofrece descargarla
+      st.lastFile = file;
+      const pr = await probeVideo(file);
+      if (st.dead) return;
+      const det = pr.timeout ? "el navegador no respondió" : pr.code ? `el navegador dice: error ${pr.code} (${MEDIA_ERR[pr.code] || "desconocido"})${pr.msg ? " · " + pr.msg : ""}` : pr.w === 0 ? "el archivo no trae imagen, solo audio" : `se lee como ${pr.w}×${pr.h}, ${pr.dur} s`;
+      paint();
+      setMsg(`La captura se grabó pero no se pudo abrir. Detalle técnico: ${file.type || "tipo desconocido"}, ${Math.round(file.size / 1024)} KB, ${m.hasAudio ? "con" : "sin"} audio, ${m.cropped ? "recortada al reproductor" : "sin recortar"}; ${det}.`, "err");
+    },
     input(e) { const k = e.target.dataset && e.target.dataset.c; if (k) st[k] = e.target.value; },
     click(e) {
       const id = e.target.closest("button") && e.target.closest("button").id;
@@ -323,6 +350,7 @@ function CaptureTool({ onClip, onLock }) {
       else if (id === "ytEndNow") useNow("end");
       else if (id === "ytRec") captureTab();
       else if (id === "ytTab") captureOther();
+      else if (id === "ytDl" && st.lastFile) downloadFile(st.lastFile);
     },
     keydown(e) { if (e.key === "Enter" && e.target.id === "ytIn") { e.preventDefault(); openUrl(); } },
   };

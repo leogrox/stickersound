@@ -346,6 +346,7 @@ function viewStudio() {
     toast("Abriendo video…");
     try {
       const v = await loadVideo(file); await finiteDuration(v);
+      if (!v.videoWidth) throw new Error("Ese archivo no trae imagen de video");
       const audio = await decodeAudioFile(file);
       if (S.v) URL.revokeObjectURL(S.v.src);
       Object.assign(S, { v, audio, file, mode: "video", peaks: audio ? bufPeaks(audio) : null, strip: null });
@@ -356,7 +357,7 @@ function viewStudio() {
     } catch (err) { toast(err.message); return false; }
   }
   async function onCapture(file, m) {
-    if (!(await loadVideoSrc(file))) return;
+    if (!(await loadVideoSrc(file))) return cap.fail(file, m);
     setWindow(m.offset, Math.min(MAX_CLIP_S, m.want, S.v.duration - m.offset));
     if (!S.audio) toast("La captura salió sin audio. Al elegir la pestaña, marca «Compartir audio de la pestaña».");
     else if (m.cropFailed) toast("No se pudo recortar al reproductor: se grabó la pestaña completa. Usa Recortar para encuadrar.");

@@ -23,7 +23,12 @@ module.exports = function installStubs(opts) {
   }
   if (!opts.noYT) window.YT = { Player, PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } };
 
-  if (opts.webm) { const was = MediaRecorder.isTypeSupported.bind(MediaRecorder); MediaRecorder.isTypeSupported = (m) => !/mp4/.test(m) && was(m); } // como Chrome sin MP4: el WebM grabado no trae duración
+  if (opts.mp4only) { const was = MediaRecorder.isTypeSupported.bind(MediaRecorder); MediaRecorder.isTypeSupported = (m) => !/webm/.test(m) && was(m); } // como Safari: solo MP4
+  if (opts.garbage) { // el navegador entrega datos que no son un video
+    const Orig = MediaRecorder, ok = Orig.isTypeSupported.bind(Orig);
+    window.MediaRecorder = class extends Orig { set ondataavailable(f) { super.ondataavailable = () => f({ data: new Blob([new Uint8Array(6000).fill(7)]) }); } };
+    window.MediaRecorder.isTypeSupported = ok;
+  }
 
   if (opts.noGDM) { Object.defineProperty(navigator.mediaDevices, "getDisplayMedia", { value: undefined, configurable: true }); return; }
   navigator.mediaDevices.getDisplayMedia = async (c) => {

@@ -287,7 +287,7 @@ async function newPage(browser, opts = {}) {
     await openYT(p, "https://youtu.be/dQw4w9WgXcQ?t=1");
     ok("el inicio toma el tiempo del enlace (t=1 → 0:01)", (await p.inputValue("#ytStart")) === "0:01");
     const fr = await p.$eval(".yt-frame", (e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, inOrig: !!e.closest("#orig") }; });
-    ok("el reproductor está en el panel Original en formato 16:9", fr.inOrig && Math.abs(fr.w / fr.h - 16 / 9) < 0.03 && fr.w > 250, JSON.stringify(fr));
+    ok("el reproductor está en el panel Original en 16:9 con ancho y alto pares", fr.inOrig && Math.abs(fr.w / fr.h - 16 / 9) < 0.03 && fr.w > 250 && fr.w % 2 === 0 && fr.h % 2 === 0, JSON.stringify(fr));
     const po = await p.evaluate(() => { const o = window.__stub.players[0].o; return { host: o.host, id: o.videoId, start: o.playerVars.start, origin: o.playerVars.origin }; });
     ok("usa el reproductor oficial (youtube-nocookie) con el video y el inicio pedidos", po.host === "https://www.youtube-nocookie.com" && po.id === "dQw4w9WgXcQ" && po.start === 1 && po.origin === "http://localhost:8777", JSON.stringify(po));
     ok("aviso de derechos de autor visible", /derechos de autor/.test(await p.textContent("#toolPanel")));
@@ -316,7 +316,7 @@ async function newPage(browser, opts = {}) {
       if (S.audio) { const d = S.audio.getChannelData(0); for (let i = 0; i < d.length; i += 7) peak = Math.max(peak, Math.abs(d[i])); }
       return { tool: S.tool, cap: S.capturing, dur: +S.v.duration.toFixed(2), fin: Number.isFinite(S.v.duration), hasA: !!S.audio, peak: +peak.toFixed(2), start: S.o.start, odur: S.o.dur, w: S.v.videoWidth, name: S.file.name, destroyed: window.__stub.players[0].destroyed };
     });
-    ok("la captura se abre en el Studio con duración finita", r.tool === "video" && !r.cap && r.fin && r.dur > 3.5 && r.dur < 8 && r.w === 480, JSON.stringify(r));
+    ok("la captura (WebM) se abre en el Studio con duración finita", r.tool === "video" && !r.cap && r.fin && r.dur > 3.5 && r.dur < 8 && r.w === 480 && /\.webm$/.test(r.name), JSON.stringify(r));
     ok("el audio de la captura se decodifica (tono presente)", r.hasA && r.peak > 0.05, `pico ${r.peak}`);
     ok("la ventana de recorte arranca donde empieza el tramo y dura ~4 s", r.start > 0 && r.start < 2.5 && r.odur >= 3 && r.odur <= 5, `inicio ${r.start}s, duración ${r.odur}s`);
     ok("el archivo se llama captura.* y el reproductor se cerró", /^captura\./.test(r.name) && r.destroyed === true);
@@ -350,16 +350,24 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     ok("sin errores de consola durante la captura", p.errs.length === 0, p.errs.join("|"));
     await p.context().close();
 
-    // Grabación en WebM (sin duración en la cabecera): el Studio la corrige y se puede exportar
-    p = await capPage({ webm: true }); await openYT(p); await p.fill("#ytEnd", "0:04"); await markPrev(p);
+    // Respaldo MP4 (navegadores sin WebM, como Safari)
+    p = await capPage({ mp4only: true }); await openYT(p); await p.fill("#ytEnd", "0:04"); await markPrev(p);
+    await p.click("#ytRec"); await waitClip(p);
+    const mb = await p.evaluate(() => { const S = window.__studio; return { name: S.file.name, type: S.file.type, dur: S.v.duration, fin: Number.isFinite(S.v.duration), hasA: !!S.audio, odur: S.o.dur }; });
+    ok("respaldo MP4: se graba, se abre y trae audio", /\.mp4$/.test(mb.name) && mb.fin && mb.dur > 2.5 && mb.hasA && mb.odur >= 2.5, JSON.stringify(mb));
+    const mw = await genOn(p, "webp");
+    ok("respaldo MP4: se exporta a WebP animado ≤ 500 KB", mw.type === "image/webp" && mw.kb <= 500, `${mw.name} ${mw.kb} KB`);
+    await p.context().close();
+
+    // La captura sale ilegible: se explica con detalle técnico y se puede descargar
+    p = await capPage({ garbage: true }); await openYT(p); await p.fill("#ytEnd", "0:03"); await markPrev(p);
     await p.click("#ytRec");
-    await waitClip(p);
-    const wb = await p.evaluate(() => { const S = window.__studio; return { name: S.file.name, type: S.file.type, dur: S.v.duration, fin: Number.isFinite(S.v.duration), hasA: !!S.audio, start: S.o.start, odur: S.o.dur }; });
-    ok("captura WebM: duración finita tras abrirla y audio decodificado", /\.webm$/.test(wb.name) && wb.fin && wb.dur > 2.5 && wb.dur < 7 && wb.hasA && wb.odur >= 2.5, JSON.stringify(wb));
-    const ww = await genOn(p, "webp");
-    ok("captura WebM: se exporta a WebP animado ≤ 500 KB", ww.type === "image/webp" && ww.kb <= 500, `${ww.name} ${ww.kb} KB`);
-    const wv = await genOn(p, "mp4");
-    ok("captura WebM: se exporta a video con sonido", wv.type.startsWith("video/") && wv.kb > 20, `${wv.name} ${wv.kb} KB`);
+    await p.waitForFunction(() => /Detalle técnico/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 30000 });
+    const gm = await p.textContent("#ytMsg");
+    ok("captura ilegible: muestra el motivo técnico y el tipo de archivo", /no se pudo abrir/.test(gm) && /video\/webm/.test(gm) && /error \d/.test(gm), gm.slice(0, 200));
+    ok("captura ilegible: el panel queda libre para reintentar", await p.evaluate(() => !window.__studio.capturing && window.__studio.tool === "captura" && !document.querySelector("#ytRec").disabled));
+    const dl = p.waitForEvent("download", { timeout: 5000 }); await p.click("#ytDl"); const dlf = await dl;
+    ok("captura ilegible: se puede descargar el archivo grabado", /^captura\.webm$/.test(dlf.suggestedFilename()), dlf.suggestedFilename());
     await p.context().close();
 
     // Permiso denegado / cancelado
