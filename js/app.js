@@ -2,7 +2,7 @@
 
 const ROUTES = {
   inicio: viewInicio, explorar: viewExplorar, pack: viewPack, creador: viewCreador, creadores: viewCreadores,
-  studio: viewStudio, carrito: viewCarrito, entrega: viewEntrega,
+  studio: viewStudio, carrito: viewCarrito, entrega: viewEntrega, android: viewAndroid,
 };
 const ALIAS = { tienda: "explorar", crear: "studio", "": "inicio" };
 
@@ -18,7 +18,7 @@ function route() {
 const bounce = (el) => { el.classList.remove("bounce"); void el.offsetWidth; el.classList.add("bounce"); };
 
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-hcat],[data-cat],[data-play],[data-add],[data-del],[data-webp],[data-allwebp],[data-vid],[data-wav]");
+  const t = e.target.closest("[data-hcat],[data-cat],[data-play],[data-add],[data-del],[data-webp],[data-allwebp],[data-vid],[data-wav],[data-wapack]");
   if (!t) return;
   const d = t.dataset;
   if (d.hcat) { market.homeCat = d.hcat; viewInicio(); }
@@ -26,6 +26,7 @@ document.addEventListener("click", async (e) => {
   else if (d.play) { const s = stickerById(d.play); bounce(t); playSamples(synth(s.sound)); }
   else if (d.add) { addToCart(d.add); viewPack(d.add); }
   else if (d.del) { cart = cart.filter((x) => x !== d.del); saveCart(); viewCarrito(); }
+  else if (d.wapack) runAddPack(t, d.wapack);
   else if (d.webp) { const s = stickerById(d.webp); shareFiles([new File([await stickerWebp(s)], s.id + ".webp", { type: "image/webp" })]); }
   else if (d.wav) { const s = stickerById(d.wav); shareFiles([new File([wavBlob(synth(s.sound))], s.id + ".wav", { type: "audio/wav" })]); }
   else if (d.allwebp) {

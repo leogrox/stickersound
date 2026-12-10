@@ -55,6 +55,7 @@ function renderChrome() {
     <div class="foot">
       <div class="foot-brand">${logoMark(28)}<strong>StickerSound</strong></div>
       <p>Todo el procesamiento de video y audio ocurre en tu navegador: tus clips no se suben a ningún servidor.</p>
+      <p class="foot-links"><a href="#android">${icon("download", 16)}App para Android</a></p>
       <p class="foot-note">Catálogo, perfiles y pagos de demostración: todavía no hay cuentas, cobros ni publicación de packs. El Studio y las exportaciones sí son reales.</p>
     </div>`;
 }

@@ -1,0 +1,89 @@
+plugins {
+    id "com.android.application"
+}
+
+// Dirección que carga la app. Se puede cambiar al compilar: -PstartUrl=https://mi-dominio.com/
+def startUrl = (project.findProperty("startUrl") ?: "https://leogrox.github.io/stickersound/").toString()
+def appId = "io.github.leogrox.stickersound"
+
+// Firma de la versión "release": solo si existe keystore.properties (no se sube al repositorio).
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file("keystore.properties")
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace appId
+    compileSdk 34
+
+    defaultConfig {
+        applicationId appId
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        buildConfigField "String", "START_URL", "\"${startUrl}\""
+        buildConfigField "String", "STICKER_AUTHORITY", "\"${appId}.stickercontentprovider\""
+        buildConfigField "String", "SHARED_AUTHORITY", "\"${appId}.shared\""
+        manifestPlaceholders = [
+            stickerAuthority: "${appId}.stickercontentprovider",
+            sharedAuthority : "${appId}.shared",
+        ]
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreProps["storeFile"]) {
+                storeFile file(keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystoreProps["storeFile"]) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.16.1"
+}
+
+tasks.withType(Test).configureEach {
+    // Carpeta con un pack real generado por la web (opcional): -Dpack.dir=/ruta
+    systemProperty "pack.dir", System.getProperty("pack.dir") ?: ""
+    // Opcional: otro repositorio Maven para que Robolectric descargue su Android (si Maven Central limita las descargas).
+    ["robolectric.dependency.repo.url", "robolectric.dependency.repo.id"].each { k ->
+        if (System.getProperty(k)) systemProperty k, System.getProperty(k)
+    }
+    testLogging {
+        events "failed", "skipped"
+        exceptionFormat "full"
+        showStandardStreams = false
+    }
+}

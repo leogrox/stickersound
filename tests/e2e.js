@@ -572,6 +572,144 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     await shot(p, `${OUT}/mobile-studio-resultados.png`);
     ok("sin errores de consola en móvil", p.errs.length === 0, p.errs.join("|"));
     await p.context().close();
+
+    /* ================= APP DE ANDROID (puente simulado) ================= */
+    const contract = JSON.parse(fs.readFileSync(path.join(ROOT, "android", "bridge-api.json"), "utf8"));
+    const installNativeStub = require("./native-stub.js");
+    const seedOrder = (page) => page.addInitScript(() => localStorage.setItem("orders", JSON.stringify({ SSTEST: { packs: ["reacciones", "fiesta"], email: "a@b.co", phone: "573001234567", at: "2026-01-01T00:00:00Z" } })));
+    const nativePage = async (opts, viewport = { width: 1280, height: 900 }) => {
+      const page = await newPage(browser, { viewport });
+      await page.addInitScript(installNativeStub, { contract, whatsapp: "ok", add: "ok", ...opts });
+      await seedOrder(page); return page;
+    };
+    // Guarda en disco lo que la app recibió de un pack y lo pasa por el verificador (reglas del validador oficial).
+    // Con PACK_OUT=<carpeta> los deja en <carpeta>/<id>/ para que las pruebas de Java los revisen (-Dpack.dir=<carpeta>).
+    const verifyPack = async (page, id) => {
+      const got = await page.evaluate((k) => window.__native.packs[k], id);
+      const dir = process.env.PACK_OUT ? path.join(process.env.PACK_OUT, id) : fs.mkdtempSync(path.join(os.tmpdir(), "ss-wa-"));
+      fs.mkdirSync(dir, { recursive: true });
+      for (const [name, b64] of Object.entries(got.files)) fs.writeFileSync(path.join(dir, name), Buffer.from(b64, "base64"));
+      fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify({ identifier: id, ...got.meta }));
+      try { execSync(`python3 ${path.join(ROOT, "tests", "verify_wa_pack.py")} ${dir}`, { stdio: "pipe" }); return { ok: true, got, dir }; }
+      catch (e) { return { ok: false, out: String(e.stdout), got, dir }; }
+    };
+
+    console.log("\n▶ App Android · en un navegador normal (sin app)");
+    p = await newPage(browser, { viewport: { width: 1280, height: 900 } }); await seedOrder(p);
+    await p.goto(URL + "#entrega/SSTEST"); await p.waitForSelector("[data-vid]");
+    ok("sin la app no se ofrece «Añadir pack» (no se simula)", (await p.locator("[data-wapack]").count()) === 0);
+    ok("explica qué falta y enlaza a la página de la app", (await p.textContent(".card:has(a[href='#android'])")).includes("app de StickerSound para Android"));
+    await p.route("**/downloads/latest.json", (r) => r.fulfill({ status: 404, body: "" }));
+    await p.click("a[href='#android']"); await p.waitForSelector("#apkMeta");
+    await p.waitForFunction(() => /todavía no está publicado/.test(document.querySelector("#apkMeta").textContent));
+    ok("si el APK no está publicado, lo dice y no ofrece descarga", await p.isHidden("#apkBtn"));
+    ok("la página de la app declara los límites: solo Android, sin sonido, sin validar en teléfonos reales",
+      await p.evaluate(() => { const t = document.querySelector(".cols3").textContent; return /iPhone/.test(t) && /sin sonido/.test(t) && /sin validar en teléfonos reales/.test(t); }));
+    await p.unroute("**/downloads/latest.json");
+    await p.route("**/downloads/latest.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ version: "1.0", bytes: 1572864, sha256: "ab".repeat(32) }) }));
+    await p.reload(); await p.waitForSelector("#apkMeta"); await p.waitForSelector("#apkBtn:not([hidden])");
+    ok("con el APK publicado muestra versión, tamaño y huella SHA-256", (await p.textContent("#apkMeta")) === "Versión 1.0 · 1.5 MB" && (await p.textContent("#apkHash")) === "SHA-256 " + "ab".repeat(32));
+    ok("el botón descarga downloads/stickersound.apk", (await p.getAttribute("#apkBtn", "href")) === "downloads/stickersound.apk" && (await p.getAttribute("#apkBtn", "download")) !== null);
+    await p.unroute("**/downloads/latest.json");
+    await p.route("**/downloads/latest.json", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ version: "1.0", bytes: 74700, sha256: "cd".repeat(32) }) }));
+    await p.reload(); await p.waitForFunction(() => /KB/.test(document.querySelector("#apkMeta").textContent));
+    ok("un APK de menos de 1 MB se muestra en KB (no «0.1 MB»)", (await p.textContent("#apkMeta")) === "Versión 1.0 · 73 KB");
+    ok("el pie de página enlaza a la app", (await p.locator("#siteFooter a[href='#android']").count()) === 1);
+    await shot(p, `${OUT}/desktop-android.png`);
+    ok("sin errores de consola (el 404 de latest.json es el simulado)", p.errs.filter((e) => !/404/.test(e)).length === 0, p.errs.join("|"));
+    await p.context().close();
+
+    console.log("\n▶ App Android · dentro de la app (puente simulado)");
+    p = await nativePage({});
+    await p.goto(URL + "#entrega/SSTEST"); await p.waitForSelector("[data-wapack]");
+    ok("cada pack del pedido tiene «Añadir pack a WhatsApp»", (await p.locator("[data-wapack]").count()) === 2);
+    ok("ya no se ofrece descargar la app estando dentro", (await p.locator(".card:has(a[href='#android'])").count()) === 0);
+    await shot(p, `${OUT}/desktop-entrega-app.png`);
+    await p.click('[data-wapack="reacciones"]');
+    await p.waitForFunction(() => /Listo/.test(document.querySelector("#wa-reacciones").textContent), null, { timeout: 30000 });
+    const okMsg = await p.textContent("#wa-reacciones");
+    ok("al terminar avisa y recuerda que el pack no lleva sonido", /en tu WhatsApp/.test(okMsg) && /no llevan sonido/.test(okMsg), okMsg);
+    ok("llamó a la app en orden: begin → archivos → commit → add", await p.evaluate(() => { const c = window.__native.calls.filter((x) => x !== "info"); return c[0] === "packBegin" && c.slice(1, 8).every((x) => x === "packFile") && c[8] === "packCommit" && c[9] === "packAdd" && c.length === 10; }));
+    let packRes = await verifyPack(p, "ss-reacciones");
+    ok("el pack «reacciones» cumple las reglas de WhatsApp (6 stickers 512×512 < 100 KB, icono 96×96)", packRes.ok, packRes.out);
+    ok("datos del pack: identificador, nombre, editor, emojis y texto de cada sticker",
+      packRes.got.meta.name === "Reacciones épicas" && packRes.got.meta.publisher === "Estudio StickerSound" && packRes.got.meta.animated === false &&
+      packRes.got.meta.stickers.map((s) => s.emojis.join("")).join(" ") === "😂 😱 🤯 👏 🙄 😎" && packRes.got.meta.stickers[0].alt === "JAJAJA" &&
+      packRes.got.meta.stickers.map((s) => s.file).join(",") === "s01.webp,s02.webp,s03.webp,s04.webp,s05.webp,s06.webp" && packRes.got.meta.tray === "tray.png");
+    ok("sin sitio https (prueba en http) no manda web del editor", packRes.got.meta.website === "");
+    // Mismo flujo con el pack de 4 stickers
+    await p.click('[data-wapack="fiesta"]');
+    await p.waitForFunction(() => /Listo/.test(document.querySelector("#wa-fiesta").textContent), null, { timeout: 30000 });
+    packRes = await verifyPack(p, "ss-fiesta");
+    ok("el pack «fiesta» (4 stickers) también cumple las reglas", packRes.ok && Object.keys(packRes.got.files).length === 5, packRes.out);
+
+    // Compartir y guardar dentro de la app: pasan por el puente, no por Web Share ni por descargas del navegador
+    await p.click('[data-webp="reacciones-0"]'); await p.waitForFunction(() => window.__native.shared.length === 1);
+    await p.click('[data-wav="reacciones-0"]'); await p.waitForFunction(() => window.__native.shared.length === 2);
+    await p.click('[data-allwebp="reacciones"]'); await p.waitForFunction(() => window.__native.shared.length === 3);
+    const sh = await p.evaluate(() => ({ n: window.__native.shared.map((s) => s.files.map((f) => f.name + "|" + f.mime)), head: window.__native.shared.map((s) => atob(s.files[0].b64.slice(0, 16)).slice(0, 4) + atob(s.files[0].b64.slice(0, 16)).slice(8, 12)), webShare: (window.__shared || []).length, text: window.__native.shared[2].text }));
+    ok("«Sticker» y «Audio» se comparten por la app con su tipo", sh.n[0].join() === "reacciones-0.webp|image/webp" && sh.n[1].join() === "reacciones-0.wav|audio/wav", JSON.stringify(sh.n.slice(0, 2)));
+    ok("los archivos llegan íntegros (WebP y WAV)", sh.head[0] === "RIFFWEBP" && sh.head[1] === "RIFFWAVE", sh.head.join(","));
+    ok("«Enviar todo el pack» manda los 6 archivos juntos con el nombre del pack", sh.n[2].length === 6 && sh.text === "Reacciones épicas", sh.n[2].length + " " + sh.text);
+    ok("dentro de la app no se usa Web Share del navegador", sh.webShare === 0);
+    await p.evaluate(() => downloadFile(new File([new Uint8Array([82, 73, 70, 70])], "prueba.wav", { type: "audio/wav" })));
+    await p.waitForFunction(() => window.__native.saved.length === 1);
+    ok("descargar un archivo lo guarda en Descargas/StickerSound por la app", await p.evaluate(() => window.__native.saved[0].name === "prueba.wav" && window.__native.saved[0].mime === "audio/wav" && window.__native.saved[0].b64 === "UklGRg=="));
+    await p.goto(URL + "#android"); await p.waitForSelector(".page-head");
+    ok("dentro de la app, la página de la app no ofrece descargarla otra vez", (await p.locator("#apkBtn").count()) === 0 && (await p.textContent(".notice")).includes("Ya estás usando la app"));
+    ok("sin errores de consola dentro de la app", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+
+    // Dentro de la app no se carga nada de YouTube: ni su script ni su marco entrarían en una página con acceso al puente.
+    // Se simulan YT y getDisplayMedia (como si el WebView los ofreciera) para comprobar que lo impide la app y no su falta.
+    console.log("\n▶ App Android · Capturar no carga contenido de terceros");
+    p = await newPage(browser, { viewport: { width: 1280, height: 900 } });
+    await p.addInitScript(require("./capture-stubs"), {});
+    await p.addInitScript(installNativeStub, { contract, whatsapp: "ok", add: "ok" });
+    const ytReq = []; p.on("request", (r) => { if (/youtube/.test(r.url())) ytReq.push(r.url()); });
+    await p.goto(URL + "#studio"); await p.click('[data-tool="captura"]');
+    ok("Capturar dentro de la app: avisa que no puede capturar y no ofrece el reproductor", /La app de Android no puede capturar pantalla/.test(await p.textContent("#toolPanel")) && (await p.locator("#ytIn, #ytRec").count()) === 0);
+    ok("no se crea ningún reproductor, ni se pide captura de pantalla, ni se pide nada a YouTube", await p.evaluate(() => window.__stub.players.length === 0 && window.__stub.gdmCalls.length === 0) && ytReq.length === 0, ytReq.join(","));
+    ok("el resto del Studio sigue disponible dentro de la app (herramienta Video)", await p.evaluate(() => { document.querySelector('[data-tool="video"]').click(); return !!document.querySelector("#toolPanel"); }));
+    ok("sin errores de consola en el Studio dentro de la app", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+
+    console.log("\n▶ App Android · respuestas de WhatsApp");
+    const addMsg = async (opts) => {
+      const page = await nativePage(opts); await page.goto(URL + "#entrega/SSTEST"); await page.waitForSelector("[data-wapack]");
+      await page.click('[data-wapack="reacciones"]');
+      await page.waitForFunction(() => document.querySelector("#wa-reacciones").textContent.length > 0 && !/Preparando|Enviando|Abriendo/.test(document.querySelector("#wa-reacciones").textContent), null, { timeout: 30000 });
+      const r = { text: await page.textContent("#wa-reacciones"), cls: await page.getAttribute("#wa-reacciones", "class"), enabled: await page.isEnabled('[data-wapack="reacciones"]'), errs: page.errs };
+      await page.context().close(); return r;
+    };
+    let waRes = await addMsg({ add: "cancel" });
+    ok("si cancelas en WhatsApp no dice que se añadió", /No se añadió/.test(waRes.text) && /err/.test(waRes.cls) && !/Listo/.test(waRes.text) && waRes.enabled, waRes.text);
+    waRes = await addMsg({ add: "validation" });
+    ok("si WhatsApp rechaza el pack, muestra su motivo", /WhatsApp rechazó el pack: sticker 2 no válido/.test(waRes.text) && /err/.test(waRes.cls), waRes.text);
+    waRes = await addMsg({ add: "already" });
+    ok("si el pack ya estaba, lo dice sin marcarlo como error", /ya está en tu WhatsApp/.test(waRes.text) && /ok/.test(waRes.cls) && !/Listo/.test(waRes.text), waRes.text);
+    waRes = await addMsg({ whatsapp: "none" });
+    ok("sin WhatsApp instalado, lo dice", /No encontramos WhatsApp/.test(waRes.text) && /err/.test(waRes.cls), waRes.text);
+    waRes = await addMsg({ commitError: { code: "bad_size", error: "El sticker 3 mide 600×600 px y debe medir 512×512" } });
+    ok("si la app rechaza un sticker, muestra el motivo y no abre WhatsApp", /El sticker 3 mide 600×600/.test(waRes.text) && /err/.test(waRes.cls), waRes.text);
+    ok("sin errores de consola en los casos de error", waRes.errs.length === 0, waRes.errs.join("|"));
+    p = await nativePage({ add: "manual" }); await p.goto(URL + "#entrega/SSTEST"); await p.waitForSelector("[data-wapack]");
+    await p.click('[data-wapack="reacciones"]'); await p.waitForFunction(() => window.__native.pendingAdd);
+    ok("mientras WhatsApp decide, el botón queda bloqueado y se avisa", (await p.isDisabled('[data-wapack="reacciones"]')) && /Abriendo WhatsApp/.test(await p.textContent("#wa-reacciones")));
+    await p.evaluate(() => window.__ssNativeResult(window.__native.pendingAdd, JSON.stringify({ ok: true, added: true })));
+    await p.waitForFunction(() => /Listo/.test(document.querySelector("#wa-reacciones").textContent));
+    ok("al responder WhatsApp, el botón se libera", await p.isEnabled('[data-wapack="reacciones"]'));
+    await p.evaluate(() => window.__ssNativeResult("desconocido", "{}"));
+    ok("una respuesta con identificador desconocido se ignora", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+    p = await nativePage({ whatsapp: "none" }); await p.goto(URL + "#entrega/SSTEST"); await p.waitForSelector("[data-wapack]");
+    ok("la entrega avisa si no hay WhatsApp en el teléfono", /No encontramos WhatsApp en este teléfono/.test(await p.textContent(".card:has(h2:has-text('Añadir el pack'))")));
+    await p.context().close();
+    p = await nativePage({}, { width: 390, height: 844 }); await p.goto(URL + "#entrega/SSTEST"); await p.waitForSelector("[data-wapack]");
+    ok("en móvil la entrega dentro de la app no desborda", await noOverflow(p));
+    ok("en móvil el botón «Añadir pack» mide ≥ 44 px", (await p.locator("[data-wapack]").first().boundingBox()).height >= 44);
+    await shot(p, `${OUT}/mobile-entrega-app.png`);
+    await p.context().close();
   } catch (e) { console.error("ERROR EN LA PRUEBA:", e); fails++; }
   finally { await browser.close(); server.kill(); }
   console.log(`\n${fails ? "✗ " + fails + " comprobaciones fallaron" : "✓ todas las comprobaciones pasaron"}   capturas: ${OUT}`);

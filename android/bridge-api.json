@@ -1,0 +1,17 @@
+{
+  "_": "Contrato del puente web ↔ app Android (window.StickerSoundNative). Lo leen las pruebas de Java y las de la web: si cambia, ambas lo notan.",
+  "api": 1,
+  "callback": "window.__ssNativeResult(requestId, json)",
+  "methods": {
+    "info":        { "args": [] },
+    "packBegin":   { "args": ["packId"] },
+    "packFile":    { "args": ["packId", "fileName", "base64"] },
+    "packCommit":  { "args": ["packId", "metaJson"] },
+    "packStatus":  { "args": ["packId"] },
+    "packAdd":     { "args": ["requestId", "packId"], "async": true },
+    "packDelete":  { "args": ["packId"] },
+    "stageFile":   { "args": ["name", "mime", "base64"] },
+    "shareStaged": { "args": ["tokensJson", "text"] },
+    "saveFile":    { "args": ["name", "mime", "base64"] }
+  }
+}

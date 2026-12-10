@@ -169,6 +169,18 @@ function viewCarrito() {
         <button class="btn xl block">Confirmar pedido de prueba · ${money(total)}</button></form>
     </section>` : `<div class="card empty">Tu carrito está vacío. <a href="#explorar">Explorar packs</a></div>`}`;
 }
+/* Dentro de la app: cómo añadir el pack. En el navegador: qué falta y dónde conseguirlo (sin simular nada). */
+function waIntro() {
+  if (nativeApp()) {
+    const w = nativeCall("info").whatsapp || {};
+    return `<section class="card"><h2>Añadir el pack a tu WhatsApp</h2>
+      <p>${w.consumer || w.business ? "Toca «Añadir pack a WhatsApp» en cada pack: WhatsApp te preguntará y el pack quedará en tu teclado de stickers." : "No encontramos WhatsApp en este teléfono. Instálalo para poder añadir los packs."}</p>
+      <p class="mut small">Los stickers de un pack añadido así son imágenes, sin sonido. El audio de cada sticker se envía o se guarda aparte con «Video con sonido» o «Audio».</p></section>`;
+  }
+  return `<section class="card"><h2>¿Quieres el pack completo en tu WhatsApp?</h2>
+    <p>Con la app de StickerSound para Android, el pack se añade a WhatsApp con un botón, como en las apps de stickers. Desde el navegador solo se pueden enviar los stickers sueltos.</p>
+    <a class="btn" href="#android">${icon("download", 18)}Ver la app para Android</a></section>`;
+}
 function viewEntrega(orderId) {
   const order = store.get("orders", {})[orderId];
   if (!order) { app.innerHTML = `<div class="card empty">Pedido no encontrado. <a href="#explorar">Volver al catálogo</a></div>`; return; }
@@ -178,10 +190,55 @@ function viewEntrega(orderId) {
     <section class="card"><h2>Guarda esta página en tu WhatsApp</h2>
       <a class="btn xl block" href="${waLink(order.phone, `Mis stickers StickerSound (pedido ${orderId}): ${location.href}`)}" target="_blank" rel="noopener">Enviar el enlace a mi chat de WhatsApp</a>
       <p class="mut small">Abre tu chat contigo mismo con el enlace de esta página, para volver cuando quieras desde el móvil.</p></section>
+    ${waIntro()}
     ${packs.map((p) => `
     <section class="card"><div class="line nb"><div class="grow"><h2>${esc(p.name)}</h2><span class="mut">${p.stickers.length} stickers</span></div>
-      <button class="btn" data-allwebp="${p.id}">${icon("share", 18)}Enviar todo el pack</button></div>
+      <button class="btn ${nativeApp() ? "sec" : ""}" data-allwebp="${p.id}">${icon("share", 18)}Enviar todo el pack</button></div>
+      ${nativeApp() ? `<div class="wa-row"><button class="btn" data-wapack="${p.id}">${icon("check", 18)}Añadir pack a WhatsApp</button><p class="wa-msg" id="wa-${p.id}" role="status"></p></div>` : ""}
       <div class="stickers deliver">${p.stickers.map((s) => stickerTile(s, `
         <div class="actions"><button class="btn sm" data-vid="${s.id}">Video con sonido</button><button class="btn sec sm" data-webp="${s.id}">Sticker</button><button class="btn sec sm" data-wav="${s.id}">Audio</button></div>`)).join("")}</div></section>`).join("")}
     <div class="notice">${icon("info", 16)}<span>Cada sticker se genera en tu navegador. El sonido va en el video o en el audio, nunca dentro del WebP: WhatsApp aún no tiene compatibilidad comprobada con sonido dentro del sticker.</span></div>`;
+}
+
+/* ---------- App para Android ---------- */
+const APK_DIR = "downloads/";
+function viewAndroid() {
+  const inApp = nativeApp();
+  app.innerHTML = `
+    <section class="sec page-head"><h1>App para Android</h1>
+      <p class="lead2">Añade los packs a WhatsApp con un botón, igual que las apps de stickers: quedan en tu teclado de stickers.</p></section>
+    ${inApp ? `<div class="notice">${icon("check", 16)}<span>Ya estás usando la app de StickerSound.</span></div>` : `
+    <section class="card apk"><h2>Descargar</h2>
+      <p class="mut" id="apkMeta">Buscando la última versión…</p>
+      <code class="apk-hash" id="apkHash" hidden></code>
+      <a class="btn xl" id="apkBtn" href="${APK_DIR}stickersound.apk" download hidden>${icon("download", 22)}Descargar la app (APK)</a>
+      <p class="mut small">Es un archivo APK: se instala fuera de Google Play. Android pedirá permiso para instalar desde este navegador.</p></section>`}
+    <section class="sec cols3">
+      <div class="info-card">${icon("download", 28)}<h3>Cómo se instala</h3><ol>
+        <li>Descarga el APK desde esta página en tu teléfono Android.</li>
+        <li>Ábrelo. Si Android lo pide, permite «instalar apps desconocidas» a tu navegador.</li>
+        <li>Abre StickerSound, haz un pedido de prueba y, en la entrega, toca «Añadir pack a WhatsApp».</li></ol></div>
+      <div class="info-card">${icon("share", 28)}<h3>Qué hace</h3><ul>
+        <li>Muestra esta misma web dentro de la app.</li>
+        <li>Añade los packs a WhatsApp o WhatsApp Business con la API oficial de apps de stickers.</li>
+        <li>Comparte y guarda los archivos desde la app (se guardan en Descargas/StickerSound).</li>
+        <li>Todo se procesa en el teléfono: tus clips no se suben a ningún servidor.</li></ul></div>
+      <div class="info-card soon">${icon("info", 28)}<h3>Límites de esta versión</h3><ul>
+        <li>Versión de prueba: aún sin validar en teléfonos reales con WhatsApp.</li>
+        <li>Solo Android. En iPhone haría falta una app de iOS (se compila con un Mac y una cuenta de desarrollador de Apple) y no existe todavía.</li>
+        <li>Los packs añadidos así son imágenes sin sonido: la interfaz oficial de WhatsApp para apps de stickers no incluye audio. El sonido se entrega aparte.</li></ul></div>
+    </section>`;
+  if (!inApp) paintApkInfo();
+}
+async function paintApkInfo() {
+  try {
+    const r = await fetch(APK_DIR + "latest.json", { cache: "no-store" });
+    if (!r.ok) throw new Error("sin publicar");
+    const j = await r.json(), meta = $("#apkMeta"), hash = $("#apkHash"), btn = $("#apkBtn");
+    if (!meta) return; // se salió de la página mientras cargaba
+    meta.textContent = `Versión ${j.version} · ${j.bytes < 1048576 ? Math.round(j.bytes / 1024) + " KB" : (j.bytes / 1048576).toFixed(1) + " MB"}`;
+    hash.textContent = "SHA-256 " + j.sha256; hash.hidden = false; btn.hidden = false;
+  } catch (e) {
+    const meta = $("#apkMeta"); if (meta) meta.textContent = "El archivo de la app todavía no está publicado en esta web.";
+  }
 }

@@ -70,7 +70,9 @@ const YT_ERRORS = {
 // Para grabar la pantalla se prefiere WebM (el más probado con captura de pestaña); MP4 queda de respaldo. La exportación del motor no cambia.
 const CAP_MIMES = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4"];
 const captureMime = () => (window.MediaRecorder && CAP_MIMES.find((m) => MediaRecorder.isTypeSupported(m))) || null;
-const canCapture = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && captureMime());
+// Dentro de la app de Android no se usa: un WebView no captura pantalla y el script/marco de YouTube (terceros) quedarían
+// en una página con acceso al puente nativo.
+const canCapture = () => !nativeApp() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && captureMime());
 
 // Pide al usuario qué compartir y graba. `cropEl` (opcional) recorta la grabación a ese elemento (Region Capture).
 async function recordDisplay({ cropEl = null, maxSec = CAP_MAX_S, currentTab = false } = {}) {
@@ -297,7 +299,7 @@ function CaptureTool({ onClip, onLock }) {
     get state() { return st; },       // para pruebas
     panel() {
       const head = `<h3>Capturar</h3><p class="sub">Reproduce un video aquí y StickerSound graba el tramo que elijas.</p>`;
-      if (!canCapture()) return head + `<p class="info warn" role="status">${icon("info", 14)} Este navegador o dispositivo no puede capturar pantalla (iPhone, iPad y la mayoría de móviles Android no pueden). Usa Chrome o Edge en un ordenador. Mientras tanto puedes subir el archivo o pegar un enlace directo en la herramienta Video.</p>`;
+      if (!canCapture()) return head + `<p class="info warn" role="status">${icon("info", 14)} ${nativeApp() ? "La app de Android no puede capturar pantalla." : "Este navegador o dispositivo no puede capturar pantalla (iPhone, iPad y la mayoría de móviles Android no pueden)."} Usa Chrome o Edge en un ordenador. Mientras tanto puedes subir el archivo o pegar un enlace directo en la herramienta Video.</p>`;
       const noCrop = window.CropTarget ? "" : `<p class="info warn">Este navegador no puede recortar la captura al reproductor: se grabaría toda la pestaña. Usa Chrome o Edge.</p>`;
       return head + `
         <label class="lbl" for="ytIn">Enlace de YouTube</label>

@@ -273,3 +273,10 @@ input:focus, select:focus { outline: none; border-color: var(--green2); }
 }
 @media (hover: none) { .pack-card:hover, .hero-r:hover .mock { transform: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- App de Android ---------- */
+.wa-row { margin: 4px 0 8px; } .wa-msg { margin: 8px 0 0; font-size: .92rem; color: var(--ink2); } .wa-msg:empty { display: none; }
+.wa-msg.ok { color: var(--green); } .wa-msg.err { color: #b42318; }
+.info-card ol { padding-left: 20px; margin: 0 0 8px; display: grid; gap: 6px; }
+.apk-hash { display: block; font: .8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mut); word-break: break-all; margin: 0 0 12px; }
+.foot-links { margin: 10px 0 0; } .foot-links a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--green); }

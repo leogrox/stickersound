@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StickerSound</string>
+    <string name="offline_title">Sin conexión</string>
+    <string name="chooser_add_pack">Añadir a…</string>
+    <string name="chooser_share">Compartir con…</string>
+    <string name="chooser_files">Elige un archivo</string>
+</resources>
