@@ -255,6 +255,107 @@ async function newPage(browser, opts = {}) {
       return pg.evaluate(() => { const r = window.__studio.results[0]; return { name: r.file.name, type: r.file.type, kb: Math.round(r.file.size / 1024) }; });
     };
 
+    /* ================= STUDIO · BIBLIOTECA DE CLIPS ================= */
+    // Wikimedia Commons está simulado con page.route (respuestas con la forma documentada de su API): se prueba de verdad la interfaz,
+    // la descarga con CORS, la carga del clip, la exportación y la atribución. La API real de Commons no se pudo consultar desde el entorno de pruebas.
+    console.log("\n▶ Studio · biblioteca de clips libres (Wikimedia Commons simulada)");
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    const UP = "https://upload.wikimedia.org/wikipedia/commons/";
+    const meta = (lic, attr) => ({ LicenseShortName: { value: lic }, LicenseUrl: { value: "https://creativecommons.org/licenses/by-sa/4.0" }, Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:Ana">Ana <b>Pérez</b></a><img src=x onerror="window.__xss=1">' }, AttributionRequired: { value: attr } });
+    const vp9 = 'video/webm; codecs="vp9, opus"', h264 = 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"';
+    const mk = (id, title, info) => ({ pageid: id, index: id, title, videoinfo: [{ thumburl: UP + "thumb/" + id + ".png", descriptionurl: "https://commons.wikimedia.org/wiki/" + title, mime: "video/webm", size: 3e6, duration: 6, ...info }] });
+    const batch1 = [
+      mk(1, "File:Gato_jugando.webm", { url: UP + "o/gato.webm", derivatives: [{ src: UP + "t/gato.1080p.webm", type: vp9, height: 1080, bandwidth: 5e6 }, { src: UP + "t/gato.480p.webm", type: vp9, height: 480, bandwidth: 9e5 }, { src: UP + "t/gato.360p.webm", type: vp9, height: 360, bandwidth: 5e5 }], extmetadata: meta("CC BY-SA 4.0", "true") }),
+      mk(2, "File:Perro_corriendo.mp4", { url: UP + "o/perro.mp4", mime: "video/mp4", derivatives: [{ src: UP + "t/perro.360p.mp4", type: h264, height: 360, bandwidth: 6e5 }], extmetadata: meta("CC0", "false") }),
+      mk(3, "File:Pelicula_larga.webm", { url: UP + "o/larga.webm", size: 5e9, duration: 3600, derivatives: [{ src: UP + "t/larga.480p.webm", type: vp9, height: 480, bandwidth: 4e6 }, { src: UP + "t/larga.240p.webm", type: vp9, height: 240, bandwidth: 3e6 }], extmetadata: meta("CC BY 3.0", "true") }),
+      mk(4, "File:Raro <img src=x onerror=window.xss2=1>.webm", { url: UP + "o/raro.webm", derivatives: [{ src: UP + "t/raro.360p.webm", type: vp9, height: 360, bandwidth: 5e5 }], extmetadata: meta("Public domain", "false") }),
+      mk(5, "File:Roto.webm", { url: UP + "o/roto.webm", derivatives: [{ src: UP + "t/roto.360p.webm", type: vp9, height: 360, bandwidth: 5e5 }], extmetadata: meta("CC BY 2.0", "true") }),
+    ];
+    const batch2 = [mk(6, "File:Extra_clip.webm", { url: UP + "o/extra.webm", derivatives: [{ src: UP + "t/extra.360p.webm", type: vp9, height: 360, bandwidth: 5e5 }], extmetadata: meta("CC BY 4.0", "true") })];
+    const lp = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    const api = [], media = [], CORS = { "access-control-allow-origin": "*" };
+    await lp.context().route(/^https:\/\/commons\.wikimedia\.org\/w\/api\.php/, (r) => {
+      const u = new (require("url").URL)(r.request().url()), q = u.searchParams.get("gsrsearch") || ""; api.push(u);
+      if (/offline/.test(q)) return r.abort();
+      if (/limite/.test(q)) return r.fulfill({ status: 429, headers: { ...CORS, "retry-after": "30" }, body: "too many requests" });
+      if (/zzzz/.test(q)) return r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ batchcomplete: true }) });
+      const second = u.searchParams.get("gsroffset") === "30";
+      r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify({ batchcomplete: true, ...(second ? {} : { continue: { gsroffset: 30, continue: "gsroffset||" } }), query: { pages: second ? batch2 : batch1 } }) });
+    });
+    await lp.context().route(/^https:\/\/upload\.wikimedia\.org\//, (r) => {
+      const url = r.request().url(); media.push(url);
+      if (url.endsWith(".png")) return r.fulfill({ status: 200, headers: CORS, contentType: "image/png", body: PNG });
+      if (/roto/.test(url)) return r.fulfill({ status: 404, headers: CORS, body: "no" });
+      const f = url.endsWith(".mp4") ? fx.mp4 : fx.webm;
+      r.fulfill({ status: 200, headers: CORS, contentType: url.endsWith(".mp4") ? "video/mp4" : "video/webm", body: fs.readFileSync(f) });
+    });
+    await lp.goto(URL + "#studio");
+    await lp.click('[data-tool="biblioteca"]');
+    ok("la herramienta Biblioteca está en la barra y no consulta nada hasta buscar", (await lp.isVisible('[data-tool="biblioteca"]')) && api.length === 0 && /Wikimedia/.test(await lp.textContent("#libMsg")));
+    await lp.fill("#libQ", "gato"); await lp.click("#libGo");
+    await lp.waitForSelector(".lib-card");
+    const a0 = api[0].searchParams;
+    ok("la búsqueda llama a la API de Commons con CORS anónimo y filtro de video", a0.get("origin") === "*" && a0.get("generator") === "search" && a0.get("gsrsearch") === "gato filetype:video" && a0.get("gsrnamespace") === "6" && /derivatives/.test(a0.get("viprop")), a0.toString().slice(0, 160));
+    ok("aparecen 5 resultados en orden y con «Ver más»", (await lp.locator(".lib-card").count()) === 5 && (await lp.locator(".lib-card strong").first().textContent()) === "Gato jugando" && (await lp.isVisible("#libMore")));
+    ok("cada tarjeta muestra licencia, duración y peso estimado", await lp.evaluate(() => { const c = document.querySelector(".lib-card"); return /CC BY-SA 4\.0/.test(c.textContent) && /0:06/.test(c.textContent) && /480 p/.test(c.textContent) && /MB/.test(c.textContent); }));
+    ok("un clip demasiado pesado se marca y no se puede usar", await lp.evaluate(() => { const b = document.querySelectorAll(".lib-card")[2].querySelector("button"); return b.disabled && /pesado/i.test(b.textContent); }));
+    ok("el texto de Commons se escapa (sin HTML inyectado)", await lp.evaluate(() => window.__xss === undefined && window.xss2 === undefined && !document.querySelector(".lib-card [onerror]") && document.querySelectorAll(".lib-card strong")[3].textContent.includes("<img src=x onerror=window.xss2=1>")));
+    await lp.check("#libFree");
+    ok("filtro «solo dominio público / CC0»: quedan 2 clips", (await lp.locator(".lib-card").count()) === 2);
+    await lp.uncheck("#libFree"); await lp.click("#libMore");
+    await lp.waitForFunction(() => document.querySelectorAll(".lib-card").length === 6);
+    ok("«Ver más» pide la siguiente página (gsroffset=30) y añade resultados", api[1].searchParams.get("gsroffset") === "30" && !(await lp.isVisible("#libMore")));
+
+    await lp.locator(".lib-card").nth(4).locator("button").click();
+    await lp.waitForFunction(() => /error 404/.test(document.querySelector("#libMsg").textContent), null, { timeout: 10000 });
+    ok("clip que no se puede descargar: explica el error y deja todo libre", await lp.evaluate(() => !document.querySelector("#libGo").disabled && !document.querySelector("[data-lib]:not([disabled])").disabled && window.__studio.tool === "biblioteca"));
+    await lp.locator(".lib-card").nth(0).locator("button").click();
+    await lp.waitForFunction(() => window.__studio.v && window.__studio.tool === "video" && window.__studio.strip, null, { timeout: 30000 });
+    ok("«Usar este clip» descarga el archivo elegido (480 p) y lo abre en el Studio", media.some((m) => m.endsWith("t/gato.480p.webm")) && !media.some((m) => m.includes("1080p")) && (await lp.evaluate(() => window.__studio.v.duration)) > 4);
+    const src = await lp.evaluate(() => { const e = document.querySelector("#vSource"); return e && { t: e.textContent, hrefs: [...e.querySelectorAll("a")].map((a) => a.href), rel: e.querySelector("a").rel, html: e.innerHTML }; });
+    ok("junto al clip se ve la fuente, el autor (texto plano) y la licencia con enlaces", src && /Wikimedia Commons/.test(src.t) && /Gato jugando/.test(src.t) && /Ana Pérez/.test(src.t) && /CC BY-SA 4\.0/.test(src.t) && src.hrefs[0] === "https://commons.wikimedia.org/wiki/File:Gato_jugando.webm" && /creativecommons/.test(src.hrefs[1]) && /noopener/.test(src.rel) && !/<img/.test(src.html), JSON.stringify(src && src.t));
+    const lw = await genOn(lp, "webp");
+    ok("el clip de la biblioteca se exporta a WebP animado ≤ 500 KB", lw.type === "image/webp" && lw.kb <= 500, `${lw.name} ${lw.kb} KB`);
+    ok("la tarjeta exportada conserva la atribución del clip", await lp.evaluate(() => /Wikimedia Commons/.test(document.querySelector(".res-card .src").textContent) && /CC BY-SA 4\.0/.test(document.querySelector(".res-card .src").textContent)));
+    await lp.setInputFiles("#fileVideo", fx.mp4);
+    await lp.waitForFunction(() => window.__studio.file.name === "clip.mp4" && window.__studio.strip, null, { timeout: 15000 });
+    ok("al abrir otro video, la atribución anterior desaparece", (await lp.evaluate(() => window.__studio.source)) === null && (await lp.locator("#vSource").count()) === 0);
+    await lp.click('[data-tool="biblioteca"]');
+    ok("al volver a la Biblioteca se conservan la búsqueda y los resultados", (await lp.inputValue("#libQ")) === "gato" && (await lp.locator(".lib-card").count()) === 6);
+
+    await lp.fill("#libQ", "limite"); await lp.press("#libQ", "Enter");
+    await lp.waitForFunction(() => /limita/.test(document.querySelector("#libMsg").textContent));
+    ok("Enter busca; error 429: avisa de la limitación y se puede reintentar", /err/.test(await lp.getAttribute("#libMsg", "class")) && !(await lp.$eval("#libGo", (b) => b.disabled)));
+    await lp.fill("#libQ", "offline"); await lp.click("#libGo");
+    await lp.waitForFunction(() => /No se pudo conectar/.test(document.querySelector("#libMsg").textContent));
+    ok("sin conexión con Wikimedia: mensaje claro", true);
+    await lp.fill("#libQ", "zzzz"); await lp.click("#libGo");
+    await lp.waitForFunction(() => /Sin resultados/.test(document.querySelector("#libMsg").textContent));
+    ok("búsqueda sin resultados: lo dice y no deja tarjetas", (await lp.locator(".lib-card").count()) === 0);
+    await lp.click('[data-chip="cat"]');
+    await lp.waitForFunction(() => document.querySelectorAll(".lib-card").length === 5);
+    ok("los atajos buscan su término (Gatos → cat)", api[api.length - 1].searchParams.get("gsrsearch") === "cat filetype:video" && (await lp.inputValue("#libQ")) === "cat");
+    await shot(lp, `${OUT}/desktop-biblioteca.png`);
+    ok("sin errores de consola en la biblioteca (salvo la red simulada que falla a propósito)", lp.errs.filter((m) => !/ERR_FAILED|429|404|Failed to load resource/.test(m)).length === 0, lp.errs.join("|"));
+    await lp.context().close();
+
+    p = await newPage(browser); await p.goto(URL);
+    const picks = await p.evaluate(() => {
+      const yes = () => true, noMp4 = (t) => !/mp4/.test(t), d = (h, bw, type = "video/webm", src = "https://x.org/" + h + ".webm") => ({ src, type, height: h, bandwidth: bw });
+      const pick = (info, cp = yes) => { const r = pickSource(info, cp); return r && r.url.replace("https://x.org/", ""); };
+      return {
+        prefer480: pick({ duration: 10, derivatives: [d(1080, 5e6), d(480, 1e6), d(360, 5e5)] }),
+        navegador: pick({ duration: 10, derivatives: [d(480, 1e6, "video/mp4", "https://x.org/a.mp4"), d(360, 5e5)] }, noMp4),
+        sobrepeso: pick({ duration: 3600, derivatives: [d(480, 4e6), d(240, 3e6)] }),
+        escalon: pick({ duration: 400, derivatives: [d(480, 4e6), d(360, 1e6), d(240, 3e5)] }),
+        original: pick({ duration: 5, url: "https://x.org/orig.webm", size: 4e6, mime: "video/webm", derivatives: [] }),
+        inseguro: pick({ duration: 5, derivatives: [d(360, 5e5, "video/webm", "http://x.org/insegura.webm")] }),
+        nada: pick({ duration: 5, size: 9e9, url: "https://x.org/gigante.webm", mime: "video/webm", derivatives: [] }),
+      };
+    });
+    ok("elección del archivo: calidad ≤ 480 p, lo que reproduce el navegador, tamaño y enlaces https", picks.prefer480 === "480.webm" && picks.navegador === "360.webm" && picks.sobrepeso === null && picks.escalon === "360.webm" && picks.original === "orig.webm" && picks.inseguro === null && picks.nada === null, JSON.stringify(picks));
+    await p.context().close();
+
     // Utilidades puras
     p = await newPage(browser); await p.goto(URL);
     const parsed = await p.evaluate(() => {

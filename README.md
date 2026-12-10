@@ -11,6 +11,7 @@ js/engine.js        MOTOR (no modificar): sonidos, dibujo, grabación, clip→We
 js/share.js         envío a WhatsApp (Web Share) y descarga
 js/catalog.js       catálogo y creadores de ejemplo + búsqueda
 js/ui.js            iconos, cabecera, navegación móvil, tarjetas
+js/library.js       herramienta «Biblioteca»: búsqueda y descarga de clips libres de Wikimedia Commons (sin servidor ni claves)
 js/capture.js       herramienta «Capturar»: YouTube incrustado + grabación de pestaña (no toca el motor)
 js/studio.js        interfaz del editor (llama al motor tal cual)
 js/market.js        inicio, explorar, ficha de pack, creadores, carrito, entrega
@@ -24,6 +25,9 @@ Ejecutar: `python3 -m http.server 8000` y abrir `http://localhost:8000`. En un m
 Probar: `node tests/e2e.js` (capturas en `SHOTS=<carpeta>`).
 
 Video por enlace: el Studio acepta el enlace directo a un archivo (.mp4, .webm…) solo si su servidor permite CORS; páginas como YouTube, TikTok o Instagram no sirven como archivo.
+
+Biblioteca: busca clips con licencia libre en Wikimedia Commons directamente desde el navegador (API anónima con CORS; sin servidor ni claves), elige la calidad (hasta 480 p) y tamaño (≤ 78 MB) adecuados y abre el clip en el Studio como cualquier otro. Se guarda y muestra la fuente, el autor y la licencia, también en la tarjeta de cada exportación. Todos los clips de Commons permiten uso comercial, pero muchos exigen citar al autor (CC BY) o compartir igual (CC BY-SA): hay un filtro «solo dominio público / CC0».
+Las pruebas simulan Commons (`page.route`, con la forma documentada de su API); la API real no se pudo consultar desde el entorno de pruebas (límite de peticiones), así que hay que comprobarla a mano en el sitio publicado. Pexels y Pixabay no se incluyen porque exigen una clave de API.
 
 Capturar (YouTube y otras pestañas): la herramienta **Capturar** muestra el reproductor oficial de YouTube dentro del Studio, graba el tramo elegido con `getDisplayMedia` + `MediaRecorder` (recortado al reproductor con Region Capture) y abre el resultado como cualquier otro clip, listo para recortar y exportar. También puede grabar otra pestaña o ventana (TikTok, Instagram…).
 La captura se graba en WebM (MP4 solo de respaldo en navegadores sin WebM); si el navegador no puede abrir lo grabado, el panel muestra el detalle técnico y ofrece descargarlo.

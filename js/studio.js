@@ -139,6 +139,7 @@ function Timeline(box, onChange) {
 /* ---------- Vista del Studio ---------- */
 const TOOLS = [
   { id: "video", label: "Video", icon: "video" },
+  { id: "biblioteca", label: "Biblioteca", icon: "film" },
   { id: "captura", label: "Capturar", icon: "record" },
   { id: "imagen", label: "Imagen", icon: "image" },
   { id: "recortar", label: "Recortar", icon: "crop" },
@@ -184,7 +185,7 @@ function viewStudio() {
     mode: "video", tool: "video", v: null, file: null, audio: null, strip: null, peaks: null, fmt: "webp",
     o: { start: 0, dur: 3, zoom: 1, panX: 0, panY: 0, round: true, text: "", color: "#111111" },
     cur: { img: null, imgUrl: null, emoji: "😎", text: "", color: "#111111", sound: "boing", custom: null, customPeaks: null, a0: 0, aLen: 3 },
-    playing: false, busy: false, capturing: false, results: [],
+    playing: false, busy: false, capturing: false, source: null, results: [],
   };
   const tl = Timeline($("#tl"), (start, dur) => setWindow(start, dur));
   const locked = () => S.capturing && (toast("Hay una captura en curso: detenla primero."), true);
@@ -193,6 +194,8 @@ function viewStudio() {
     onClip: (file, m) => onCapture(file, m),
   });
   S.cap = cap; // para pruebas
+  const lib = LibraryTool({ onPick: (item) => useLibraryClip(item) });
+  S.lib = lib;
 
   /* --- Lectura del estado según el modo --- */
   const synthPeaks = {};
@@ -269,13 +272,15 @@ function viewStudio() {
     const head = (h, sub) => `<h3>${h}</h3>${sub ? `<p class="sub">${sub}</p>` : ""}`;
     let html = "";
     if (t === "captura") { p.innerHTML = cap.panel(); cap.afterPanel(); return; }
-    if (t === "video") {
+    if (t === "biblioteca") html = lib.panel();
+    else if (t === "video") {
       html = head("Video", "Convierte un clip en sticker. El sonido del clip se conserva.") +
         `<label class="btn lime block" for="fileVideo">${icon("upload", 18)}${S.v ? "Cambiar video" : "Elegir clip o video"}</label>
          <label class="lbl" for="urlIn">O pega el enlace directo a un video (.mp4, .webm…)</label>
          <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn lime" id="urlGo">Cargar</button></div>
          <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven aquí (para YouTube usa Capturar). Usa solo videos que tengas derecho a usar.</p>
-         <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>`;
+         <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>
+         ${S.v && S.source ? `<p class="info src" id="vSource">${attribHtml(S.source)}</p>` : ""}`;
     } else if (t === "imagen") {
       html = head("Imagen o emoji", "Crea un sticker con una imagen y un sonido.") +
         `<label class="btn lime block" for="fileImg">${icon("image", 18)}${c.img ? "Cambiar imagen" : "Elegir imagen"}</label>
@@ -303,6 +308,7 @@ function viewStudio() {
       }
     }
     p.innerHTML = html + `<input id="fileVideo" type="file" accept="video/*" hidden><input id="fileImg" type="file" accept="image/*" hidden><input id="fileAudio" type="file" accept="audio/*,video/*" hidden>`;
+    if (t === "biblioteca") lib.afterPanel();
   }
   const trimInputs = () => `<div class="two"><div><label class="lbl">Inicio (s)</label><input id="numStart" type="number" step="0.05" min="0" data-k="start"></div>
       <div><label class="lbl">Duración (s)</label><input id="numDur" type="number" step="0.05" min="0.5" data-k="dur"></div></div>`;
@@ -335,13 +341,13 @@ function viewStudio() {
     if (tool.soon) return toast(`${tool.label} aún no está disponible`);
     if (locked() || id === S.tool) return;
     S.tool = id;
-    if (id === "video" || id === "captura") S.mode = "video";
+    if (id === "video" || id === "captura" || id === "biblioteca") S.mode = "video";
     if (id === "imagen") S.mode = "image";
     renderTools(); renderPanel(); renderOrig(); renderOpts(); redraw();
   }
 
   /* --- Carga de archivos --- */
-  async function loadVideoSrc(file) {
+  async function loadVideoSrc(file, source = null) {
     if (locked()) return false;
     toast("Abriendo video…");
     try {
@@ -349,12 +355,21 @@ function viewStudio() {
       if (!v.videoWidth) throw new Error("Ese archivo no trae imagen de video");
       const audio = await decodeAudioFile(file);
       if (S.v) URL.revokeObjectURL(S.v.src);
-      Object.assign(S, { v, audio, file, mode: "video", peaks: audio ? bufPeaks(audio) : null, strip: null });
+      Object.assign(S, { v, audio, file, source, mode: "video", peaks: audio ? bufPeaks(audio) : null, strip: null });
       S.o.start = 0; S.o.dur = Math.min(3, v.duration);
       S.strip = await makeStrip(v);
       S.tool = "video"; renderTools(); renderPanel(); renderOrig(); renderOpts(); redraw();
       return true;
     } catch (err) { toast(err.message); return false; }
+  }
+  async function useLibraryClip(item) {
+    if (locked() || lib.busy) return;
+    lib.setBusy(true, `Descargando «${item.title}»…`);
+    try {
+      const f = await fetchVideoFile(item.src.url, (m) => lib.say(m));
+      if (!(await loadVideoSrc(f, item.attrib))) lib.say("No se pudo abrir ese clip. Prueba con otro.", "err");
+    } catch (err) { lib.say(err.message, "err"); }
+    finally { lib.setBusy(false); }
   }
   async function onCapture(file, m) {
     if (!(await loadVideoSrc(file))) return cap.fail(file, m);
@@ -410,9 +425,9 @@ function viewStudio() {
     catch (err) { const m2 = $("#urlMsg"); if (m2) { m2.textContent = err.message; m2.classList.add("err"); } }
     finally { const b2 = $("#urlGo"); if (b2) b2.disabled = false; }
   }
-  $("#toolPanel").addEventListener("click", (e) => { if (e.target.closest("#urlGo")) loadFromUrl(); else cap.click(e); });
-  $("#toolPanel").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "urlIn") { e.preventDefault(); loadFromUrl(); } else cap.keydown(e); });
-  $("#toolPanel").addEventListener("input", cap.input);
+  $("#toolPanel").addEventListener("click", (e) => { if (e.target.closest("#urlGo")) loadFromUrl(); else { cap.click(e); lib.click(e); } });
+  $("#toolPanel").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "urlIn") { e.preventDefault(); loadFromUrl(); } else { cap.keydown(e); lib.keydown(e); } });
+  $("#toolPanel").addEventListener("input", (e) => { cap.input(e); lib.input(e); });
 
   // Arrastrar y soltar un video o imagen sobre el panel original.
   const pane = $("#paneOrig");
@@ -473,7 +488,7 @@ function viewStudio() {
         file = S.mode === "video" ? await clipToVideo(S.v, S.o, S.audio, name) : await stickerVideo({ ...S.cur }, a.s, a.sr, name);
         kind = "video"; note = S.audio || S.mode === "image" ? "Video con el sonido incluido" : "Video sin audio (el clip no tiene sonido)";
       } else { file = new File([wavBlob(a.s, a.sr)], name + ".wav", { type: "audio/wav" }); kind = "audio"; note = "Audio independiente del sticker"; }
-      S.results.unshift({ file, kind, note, url: URL.createObjectURL(file), animated: S.mode === "video" });
+      S.results.unshift({ file, kind, note, url: URL.createObjectURL(file), animated: S.mode === "video", attrib: S.mode === "video" ? S.source : null });
       if (S.results.length > 8) URL.revokeObjectURL(S.results.pop().url);
       renderResults(); $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) { toast("No se pudo generar: " + err.message); }
@@ -489,6 +504,7 @@ function viewStudio() {
       const ok = r.kind === "webp" ? (r.animated ? kb <= 500 : kb <= 100) : null;
       return `<article class="res-card"><div class="res-media checker">${media}</div><div class="res-info">
         <strong>${esc(r.file.name)}</strong><span class="mut">${kb} KB · ${esc(r.note)}</span>
+        ${r.attrib ? `<span class="mut src">Clip: ${attribHtml(r.attrib)}</span>` : ""}
         ${ok === null ? "" : `<span class="badge-ok ${ok ? "" : "bad"}">${ok ? "Dentro del límite de WhatsApp" : "Supera el límite de WhatsApp"}</span>`}
         <div class="res-actions"><button class="btn" data-share="${i}">${icon("share", 18)}Enviar a WhatsApp</button><button class="btn sec" data-dl="${i}">${icon("download", 18)}Descargar</button></div></div></article>`;
     }).join("");
@@ -501,7 +517,7 @@ function viewStudio() {
 
   studioCleanup = () => {
     document.body.classList.remove("route-studio");
-    cap.destroy();
+    cap.destroy(); lib.destroy();
     if (S.v) { S.v.pause(); URL.revokeObjectURL(S.v.src); }
     if (S.cur.imgUrl) URL.revokeObjectURL(S.cur.imgUrl);
     S.results.forEach((r) => URL.revokeObjectURL(r.url));
