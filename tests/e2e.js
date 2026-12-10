@@ -2,7 +2,7 @@
    Levanta un servidor estático local, crea clips de prueba y recorre la tienda y el Studio en escritorio y móvil. */
 const { chromium } = require("playwright");
 const { execSync, spawn } = require("child_process");
-const fs = require("fs"), os = require("os"), path = require("path");
+const fs = require("fs"), os = require("os"), path = require("path"), http = require("http");
 
 const ROOT = path.resolve(__dirname, ".."), PORT = 8777, URL = `http://localhost:${PORT}/`;
 const OUT = process.env.SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "ss-"));
@@ -16,7 +16,8 @@ function fixtures() {
   execSync(`ffmpeg -loglevel error -y ${src} -f lavfi -i sine=frequency=440:sample_rate=44100 -t 6 -c:v libx264 -pix_fmt yuv420p -c:a aac ${mp4}`);
   execSync(`ffmpeg -loglevel error -y ${src} -f lavfi -i sine=frequency=330:sample_rate=48000 -t 5 -c:v libvpx-vp9 -b:v 1M -c:a libopus ${webm}`);
   execSync(`ffmpeg -loglevel error -y ${src} -t 3 -c:v libx264 -pix_fmt yuv420p -an ${mute}`);
-  return { mp4, webm, mute };
+  fs.writeFileSync(path.join(d, "nota.txt"), "esto no es un video");
+  return { mp4, webm, mute, dir: d };
 }
 
 async function canvasHasInk(page, sel) {
@@ -187,6 +188,46 @@ async function newPage(browser, opts = {}) {
     ok("audio propio (extraído de un clip) con ventana recortable", (await p.evaluate(() => window.__studio.cur.aLen)) === 6 || (await p.evaluate(() => window.__studio.cur.aLen)) <= 10);
     ok("sin errores de consola en el Studio", p.errs.length === 0, p.errs.join("|"));
     await p.context().close();
+
+    /* ================= STUDIO · VIDEO DESDE ENLACE ================= */
+    console.log("\n▶ Studio · video desde un enlace directo");
+    const serve = (port, cors) => http.createServer((req, res) => {
+      const f = path.join(fx.dir, decodeURIComponent(req.url.slice(1)));
+      if (!f.startsWith(fx.dir) || !fs.existsSync(f)) { res.writeHead(404, cors ? { "Access-Control-Allow-Origin": "*" } : {}); return res.end(); }
+      const h = { "Content-Type": f.endsWith(".txt") ? "text/plain" : "video/mp4" }; if (cors) h["Access-Control-Allow-Origin"] = "*";
+      res.writeHead(200, h); fs.createReadStream(f).pipe(res);
+    }).listen(port);
+    const withCors = serve(8778, true), noCors = serve(8779, false);
+    p = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    await p.goto(URL + "#studio");
+    const tryUrl = async (u) => { await p.fill("#urlIn", u); await p.click("#urlGo"); };
+    await tryUrl("http://localhost:8778/clip.mp4");
+    await p.waitForFunction(() => window.__studio.file && window.__studio.file.name === "clip.mp4" && window.__studio.strip, null, { timeout: 20000 });
+    ok("carga un video desde un enlace directo con CORS", (await p.evaluate(() => window.__studio.v.duration)) > 5.5);
+    ok("detecta el audio del video descargado", (await p.textContent("#vInfo")).includes("con audio"));
+    await p.waitForFunction(() => !window.__studio.busy); await p.selectOption('[data-k="fmt"]', "webp"); await p.locator(".gen:visible").first().click();
+    await p.waitForFunction(() => window.__studio.results.length >= 1, null, { timeout: 90000 });
+    ok("el video descargado se puede exportar (el lienzo no queda 'contaminado')", await p.evaluate(() => window.__studio.results[0].file.size > 1000));
+    await p.click('[data-tool="video"]');
+    await tryUrl("http://localhost:8779/clip.mp4");
+    await p.waitForFunction(() => document.querySelector("#urlMsg.err"), null, { timeout: 10000 });
+    ok("servidor sin CORS: explica el motivo y la salida", /CORS/.test(await p.textContent("#urlMsg")) && /súbelo/.test(await p.textContent("#urlMsg")));
+    await tryUrl("https://www.youtube.com/watch?v=abc123");
+    ok("enlace de YouTube: avisa que es una página, no un archivo", /página, no un archivo/.test(await p.textContent("#urlMsg")));
+    await tryUrl("hola");
+    ok("texto que no es enlace", /enlace válido/.test(await p.textContent("#urlMsg")));
+    await tryUrl("http://localhost:8778/nota.txt");
+    await p.waitForFunction(() => /no es un archivo de video/.test(document.querySelector("#urlMsg").textContent), null, { timeout: 10000 });
+    ok("archivo que no es video", true);
+    await tryUrl("http://localhost:8778/no-existe.mp4");
+    await p.waitForFunction(() => /404/.test(document.querySelector("#urlMsg").textContent), null, { timeout: 10000 });
+    ok("enlace roto (404)", true);
+    await p.fill("#urlIn", "http://localhost:8778/clip.webm"); await p.press("#urlIn", "Enter");
+    await p.waitForFunction(() => window.__studio.file && window.__studio.file.name === "clip.webm", null, { timeout: 20000 });
+    ok("Enter en el campo también carga el enlace", true);
+    const fatal = p.errs.filter((e) => !/CORS|Failed to load resource|ERR_FAILED|404/.test(e));
+    ok("sin errores inesperados (solo los de red esperados)", fatal.length === 0, fatal.join("|"));
+    await p.context().close(); withCors.close(); noCors.close();
 
     /* ================= MÓVIL / TÁCTIL ================= */
     console.log("\n▶ Móvil (390×844, táctil)");

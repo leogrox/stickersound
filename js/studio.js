@@ -45,6 +45,34 @@ async function makeStrip(v, n = 14) {
   return c;
 }
 
+/* ---------- Video desde un enlace directo (sin servidor: el navegador solo puede leerlo si su servidor lo permite) ---------- */
+const MAX_URL_BYTES = 80 * 1024 * 1024;
+const VIDEO_PAGE_HOSTS = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|twitter\.com|x\.com|vimeo\.com)$/i;
+async function fetchVideoFile(raw, onProgress) {
+  let u; try { u = new URL(raw.trim()); } catch (e) { throw new Error("Eso no parece un enlace válido."); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error("Usa un enlace que empiece por https://");
+  if (VIDEO_PAGE_HOSTS.test(u.hostname)) throw new Error("Ese enlace es una página, no un archivo de video. Descarga el video y súbelo con “Elegir clip o video”.");
+  if (location.protocol === "https:" && u.protocol === "http:") throw new Error("Esta página es segura (https) y ese enlace no: usa un enlace https://");
+  let res;
+  try { res = await fetch(u, { mode: "cors", credentials: "omit" }); }
+  catch (e) { throw new Error("No se pudo leer ese enlace: lo más probable es que su servidor no permita que otras páginas lo usen (CORS). Descarga el video y súbelo."); }
+  if (!res.ok) throw new Error(`El servidor respondió con error ${res.status}.`);
+  if ((+res.headers.get("content-length") || 0) > MAX_URL_BYTES) throw new Error("El video pesa más de 80 MB. Usa un clip más corto.");
+  const parts = []; let got = 0;
+  if (res.body) {
+    const rd = res.body.getReader();
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      got += value.length; if (got > MAX_URL_BYTES) { rd.cancel(); throw new Error("El video pesa más de 80 MB. Usa un clip más corto."); }
+      parts.push(value); onProgress(`Descargando ${(got / 1048576).toFixed(1)} MB…`);
+    }
+  } else parts.push(new Uint8Array(await res.arrayBuffer()));
+  const type = (res.headers.get("content-type") || "").split(";")[0].trim();
+  if (!type.startsWith("video/") && !/\.(mp4|webm|mov|m4v|ogv)$/i.test(u.pathname)) throw new Error("Ese enlace no es un archivo de video.");
+  const name = decodeURIComponent(u.pathname.split("/").pop() || "") || "clip.mp4";
+  return new File(parts, name, { type: type.startsWith("video/") ? type : "video/mp4" });
+}
+
 /* ---------- Línea de tiempo: miniaturas + onda + ventana recortable (ratón y táctil) ---------- */
 function Timeline(box, onChange) {
   box.innerHTML = `
@@ -233,6 +261,9 @@ function viewStudio() {
     if (t === "video") {
       html = head("Video", "Convierte un clip en sticker. El sonido del clip se conserva.") +
         `<label class="btn lime block" for="fileVideo">${icon("upload", 18)}${S.v ? "Cambiar video" : "Elegir clip o video"}</label>
+         <label class="lbl" for="urlIn">O pega el enlace directo a un video (.mp4, .webm…)</label>
+         <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn lime" id="urlGo">Cargar</button></div>
+         <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven. Usa solo videos que tengas derecho a usar.</p>
          <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>`;
     } else if (t === "imagen") {
       html = head("Imagen o emoji", "Crea un sticker con una imagen y un sonido.") +
@@ -347,6 +378,16 @@ function viewStudio() {
   });
   $("#expOpts").addEventListener("change", (e) => { if (e.target.dataset.k === "fmt") S.fmt = e.target.value; });
   $("#tools").addEventListener("click", (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); });
+
+  async function loadFromUrl() {
+    const inp = $("#urlIn"), btn = $("#urlGo"), msg = $("#urlMsg"); if (!inp || btn.disabled) return;
+    btn.disabled = true; msg.classList.remove("err"); msg.textContent = "Conectando…";
+    try { const f = await fetchVideoFile(inp.value, (m) => (msg.textContent = m)); await loadVideoSrc(f); }
+    catch (err) { const m2 = $("#urlMsg"); if (m2) { m2.textContent = err.message; m2.classList.add("err"); } }
+    finally { const b2 = $("#urlGo"); if (b2) b2.disabled = false; }
+  }
+  $("#toolPanel").addEventListener("click", (e) => { if (e.target.closest("#urlGo")) loadFromUrl(); });
+  $("#toolPanel").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "urlIn") { e.preventDefault(); loadFromUrl(); } });
 
   // Arrastrar y soltar un video o imagen sobre el panel original.
   const pane = $("#paneOrig");
