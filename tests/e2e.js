@@ -229,6 +229,201 @@ async function newPage(browser, opts = {}) {
     ok("sin errores inesperados (solo los de red esperados)", fatal.length === 0, fatal.join("|"));
     await p.context().close(); withCors.close(); noCors.close();
 
+    /* ================= STUDIO · CAPTURA DE YOUTUBE ================= */
+    // El reproductor de YouTube y getDisplayMedia están simulados (ver tests/capture-stubs.js): se prueba de verdad la interfaz,
+    // MediaRecorder, la carga del archivo grabado, el recorte y la exportación. La captura real de pestaña, el audio de pestaña
+    // y Region Capture solo se pueden comprobar a mano en Chrome/Edge de escritorio.
+    console.log("\n▶ Studio · captura de YouTube (reproductor y captura simulados)");
+    const installStubs = require("./capture-stubs");
+    const capPage = async (opts = {}, ctx = { viewport: { width: 1440, height: 900 } }) => {
+      const pg = await newPage(browser, ctx);
+      await pg.context().addInitScript(installStubs, opts);
+      await pg.goto(URL + "#studio");
+      await pg.click('[data-tool="captura"]');
+      return pg;
+    };
+    const openYT = async (pg, url = "https://youtu.be/dQw4w9WgXcQ?t=1") => {
+      await pg.fill("#ytIn", url); await pg.click("#ytGo");
+      await pg.waitForFunction(() => document.querySelector("#ytRec") && !document.querySelector("#ytRec").disabled, null, { timeout: 5000 });
+    };
+    const waitClip = (pg, ms = 40000) => pg.waitForFunction(() => { const S = window.__studio; return S.v && S.v !== window.__prevV && S.strip && !S.capturing; }, null, { timeout: ms });
+    const markPrev = (pg) => pg.evaluate(() => (window.__prevV = window.__studio.v));
+    const genOn = async (pg, fmt) => {
+      const n = await pg.locator(".res-card").count();
+      await pg.selectOption('[data-k="fmt"]', fmt); await pg.locator(".gen:visible").first().click();
+      await pg.waitForFunction((n) => document.querySelectorAll(".res-card").length > n, n, { timeout: 90000 });
+      return pg.evaluate(() => { const r = window.__studio.results[0]; return { name: r.file.name, type: r.file.type, kb: Math.round(r.file.size / 1024) }; });
+    };
+
+    // Utilidades puras
+    p = await newPage(browser); await p.goto(URL);
+    const parsed = await p.evaluate(() => {
+      const ID = "dQw4w9WgXcQ", yt = (u) => { const r = parseYouTube(u); return r && `${r.id}@${r.start}`; };
+      return {
+        watch: yt(`https://www.youtube.com/watch?v=${ID}`), short: yt(`https://youtu.be/${ID}?t=83`), noProto: yt(`youtu.be/${ID}?t=1m23s`),
+        shorts: yt(`https://www.youtube.com/shorts/${ID}`), mobile: yt(`https://m.youtube.com/watch?v=${ID}&t=1h2m3s`),
+        embed: yt(`https://www.youtube.com/embed/${ID}?start=45`), live: yt(`https://www.youtube.com/live/${ID}`),
+        playlist: yt("https://www.youtube.com/playlist?list=PL123"), vimeo: yt("https://vimeo.com/123"),
+        evil: yt(`https://youtube.com.evil.com/watch?v=${ID}`), text: yt("esto no es un enlace"), shortId: yt("https://www.youtube.com/watch?v=corto"),
+        clocks: ["1:23", "0:05", "1:02:03", "83", "1m23s", "12.5", "abc", "1:75", "", "1:2:3:4"].map(parseClock),
+        str: [0, 83, 3723].map(clockStr),
+      };
+    });
+    ok("enlaces de YouTube válidos (watch, youtu.be, shorts, embed, live, móvil, t=)",
+      parsed.watch === "dQw4w9WgXcQ@0" && parsed.short === "dQw4w9WgXcQ@83" && parsed.noProto === "dQw4w9WgXcQ@83" && parsed.shorts === "dQw4w9WgXcQ@0" &&
+      parsed.mobile === "dQw4w9WgXcQ@3723" && parsed.embed === "dQw4w9WgXcQ@45" && parsed.live === "dQw4w9WgXcQ@0", JSON.stringify(parsed));
+    ok("enlaces no válidos: lista, otro sitio, dominio falso, texto, id corto", [parsed.playlist, parsed.vimeo, parsed.evil, parsed.text, parsed.shortId].every((x) => x === null));
+    ok("tiempos m:ss / h:mm:ss / 1m23s", JSON.stringify(parsed.clocks) === JSON.stringify([83, 5, 3723, 83, 83, 12.5, null, null, null, null]) && parsed.str.join() === "0:00,1:23,1:02:03", JSON.stringify(parsed.clocks));
+    await p.context().close();
+
+    // Flujo completo
+    p = await capPage();
+    ok("la herramienta Capturar está en la barra", await p.isVisible('[data-tool="captura"]'));
+    ok("sin enlace: zona de espera y sin controles de captura", (await p.locator("#orig .drop.static").count()) === 1 && (await p.locator(".yt-frame").count()) === 0 && !(await p.isVisible("#ytRec")));
+    await p.fill("#ytIn", "esto no es un enlace"); await p.click("#ytGo");
+    ok("texto que no es un enlace de YouTube", /no parece un enlace de YouTube/.test(await p.textContent("#ytMsg")) && (await p.locator(".yt-frame").count()) === 0);
+    await p.fill("#ytIn", "https://vimeo.com/123"); await p.click("#ytGo");
+    ok("enlace de otro sitio: rechazado", /no parece un enlace de YouTube/.test(await p.textContent("#ytMsg")));
+    await openYT(p, "https://youtu.be/dQw4w9WgXcQ?t=1");
+    ok("el inicio toma el tiempo del enlace (t=1 → 0:01)", (await p.inputValue("#ytStart")) === "0:01");
+    const fr = await p.$eval(".yt-frame", (e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, inOrig: !!e.closest("#orig") }; });
+    ok("el reproductor está en el panel Original en formato 16:9", fr.inOrig && Math.abs(fr.w / fr.h - 16 / 9) < 0.03 && fr.w > 250, JSON.stringify(fr));
+    const po = await p.evaluate(() => { const o = window.__stub.players[0].o; return { host: o.host, id: o.videoId, start: o.playerVars.start, origin: o.playerVars.origin }; });
+    ok("usa el reproductor oficial (youtube-nocookie) con el video y el inicio pedidos", po.host === "https://www.youtube-nocookie.com" && po.id === "dQw4w9WgXcQ" && po.start === 1 && po.origin === "http://localhost:8777", JSON.stringify(po));
+    ok("aviso de derechos de autor visible", /derechos de autor/.test(await p.textContent("#toolPanel")));
+    await shot(p, `${OUT}/desktop-captura.png`);
+
+    const noCall = async () => (await p.evaluate(() => window.__stub.gdmCalls.length)) === 0;
+    await p.fill("#ytEnd", "0:01"); await p.click("#ytRec");
+    ok("fin ≤ inicio: avisa y no pide la captura", /mayor que el inicio/.test(await p.textContent("#ytMsg")) && (await noCall()));
+    await p.fill("#ytEnd", "9:99"); await p.click("#ytRec");
+    ok("fin con formato inválido: avisa", /fin no es válido/.test(await p.textContent("#ytMsg")) && (await noCall()));
+    await p.fill("#ytEnd", "2:30"); await p.click("#ytRec");
+    ok("más de 60 s: avisa del máximo", /como máximo 60 s/.test(await p.textContent("#ytMsg")) && (await noCall()));
+    await p.fill("#ytEnd", "0:05"); await markPrev(p);
+    await p.click("#ytRec");
+    await p.waitForFunction(() => window.__studio.capturing && window.__stub.gdmCalls.length === 1);
+    await p.waitForFunction(() => /Grabando/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 8000 });
+    ok("mientras graba: el Studio queda bloqueado y el botón pasa a «Detener»", await p.evaluate(() => document.querySelector("#studio").classList.contains("is-capturing") && /Detener/.test(document.querySelector("#ytRec").textContent) && document.querySelector("#ytIn").disabled));
+    await p.focus('[data-tool="video"]'); await p.keyboard.press("Enter");
+    ok("no se puede cambiar de herramienta durante la captura", (await p.evaluate(() => window.__studio.tool)) === "captura" && /captura en curso/.test(await p.textContent("#toast")));
+    const gc = await p.evaluate(() => window.__stub.gdmCalls[0]);
+    ok("pide la pestaña actual con audio", gc.preferCurrentTab === true && gc.audio === true, JSON.stringify(gc));
+    ok("recorta la grabación al recuadro del reproductor (Region Capture)", await p.evaluate(() => window.__stub.cropEl === "yt-frame" && window.__stub.cropW > 250));
+    await waitClip(p);
+    const r = await p.evaluate(() => {
+      const S = window.__studio; let peak = 0;
+      if (S.audio) { const d = S.audio.getChannelData(0); for (let i = 0; i < d.length; i += 7) peak = Math.max(peak, Math.abs(d[i])); }
+      return { tool: S.tool, cap: S.capturing, dur: +S.v.duration.toFixed(2), fin: Number.isFinite(S.v.duration), hasA: !!S.audio, peak: +peak.toFixed(2), start: S.o.start, odur: S.o.dur, w: S.v.videoWidth, name: S.file.name, destroyed: window.__stub.players[0].destroyed };
+    });
+    ok("la captura se abre en el Studio con duración finita", r.tool === "video" && !r.cap && r.fin && r.dur > 3.5 && r.dur < 8 && r.w === 480, JSON.stringify(r));
+    ok("el audio de la captura se decodifica (tono presente)", r.hasA && r.peak > 0.05, `pico ${r.peak}`);
+    ok("la ventana de recorte arranca donde empieza el tramo y dura ~4 s", r.start > 0 && r.start < 2.5 && r.odur >= 3 && r.odur <= 5, `inicio ${r.start}s, duración ${r.odur}s`);
+    ok("el archivo se llama captura.* y el reproductor se cerró", /^captura\./.test(r.name) && r.destroyed === true);
+    ok("el panel Video muestra «con audio»", /con audio/.test(await p.textContent("#vInfo")));
+    await shot(p, `${OUT}/desktop-captura-cargada.png`);
+    const cw = await genOn(p, "webp");
+    ok("la captura se exporta a WebP animado ≤ 500 KB", cw.type === "image/webp" && cw.kb <= 500, `${cw.name} ${cw.kb} KB`);
+    const cb = await p.evaluate(async () => Array.from(new Uint8Array(await window.__studio.results[0].file.arrayBuffer())));
+    const cwp = path.join(os.tmpdir(), "ss-cap.webp"); fs.writeFileSync(cwp, Buffer.from(cb));
+    const cinfo = execSync(`python3 -c "
+from PIL import Image
+im=Image.open('${cwp}'); n=im.n_frames; px=[]
+for k in (0,n//3,2*n//3):
+    im.seek(k); px.append(im.convert('RGB').resize((1,1)).getpixel((0,0)))
+d=max(sum(abs(x-y) for x,y in zip(a,b)) for a in px for b in px)
+print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
+    ok("el WebP es 512×512, animado y sus fotogramas cambian", cinfo[0] === 512 && cinfo[1] === 512 && cinfo[2] > 10 && cinfo[3] > 40, `(${cinfo.join(" ")})`);
+    const cv = await genOn(p, "wav");
+    ok("el audio de la captura se exporta aparte (WAV)", cv.type === "audio/wav" && cv.kb > 30, `${cv.name} ${cv.kb} KB`);
+
+    // Volver a Capturar conserva el enlace y los tiempos; detener antes de tiempo
+    await p.click('[data-tool="captura"]');
+    await p.waitForFunction(() => document.querySelector("#ytRec") && !document.querySelector("#ytRec").disabled, null, { timeout: 5000 });
+    ok("al volver, se conservan enlace, inicio y fin y hay un reproductor nuevo", (await p.inputValue("#ytIn")).includes("dQw4w9WgXcQ") && (await p.inputValue("#ytStart")) === "0:01" && (await p.inputValue("#ytEnd")) === "0:05" && (await p.evaluate(() => window.__stub.players.length)) === 2);
+    await p.fill("#ytEnd", "0:20"); await markPrev(p);
+    await p.click("#ytRec"); await p.waitForFunction(() => window.__studio.capturing && /Grabando/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 10000 });
+    await p.waitForTimeout(2200); await p.click("#ytRec");
+    await waitClip(p);
+    const early = await p.evaluate(() => ({ dur: window.__studio.v.duration, odur: window.__studio.o.dur, cap: window.__studio.capturing }));
+    ok("«Detener captura» corta el tramo antes de tiempo y entrega lo grabado", !early.cap && early.dur > 1.5 && early.dur < 6 && early.odur <= early.dur, JSON.stringify(early));
+    ok("sin errores de consola durante la captura", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+
+    // Grabación en WebM (sin duración en la cabecera): el Studio la corrige y se puede exportar
+    p = await capPage({ webm: true }); await openYT(p); await p.fill("#ytEnd", "0:04"); await markPrev(p);
+    await p.click("#ytRec");
+    await waitClip(p);
+    const wb = await p.evaluate(() => { const S = window.__studio; return { name: S.file.name, type: S.file.type, dur: S.v.duration, fin: Number.isFinite(S.v.duration), hasA: !!S.audio, start: S.o.start, odur: S.o.dur }; });
+    ok("captura WebM: duración finita tras abrirla y audio decodificado", /\.webm$/.test(wb.name) && wb.fin && wb.dur > 2.5 && wb.dur < 7 && wb.hasA && wb.odur >= 2.5, JSON.stringify(wb));
+    const ww = await genOn(p, "webp");
+    ok("captura WebM: se exporta a WebP animado ≤ 500 KB", ww.type === "image/webp" && ww.kb <= 500, `${ww.name} ${ww.kb} KB`);
+    const wv = await genOn(p, "mp4");
+    ok("captura WebM: se exporta a video con sonido", wv.type.startsWith("video/") && wv.kb > 20, `${wv.name} ${wv.kb} KB`);
+    await p.context().close();
+
+    // Permiso denegado / cancelado
+    p = await capPage({ gdm: "deny" }); await openYT(p); await p.click("#ytRec");
+    await p.waitForFunction(() => /No se concedió la captura/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 8000 });
+    ok("captura cancelada: explica qué hacer y deja todo desbloqueado", await p.evaluate(() => !window.__studio.capturing && !document.querySelector("#ytRec").disabled && !document.querySelector("#studio").classList.contains("is-capturing")));
+    await p.context().close();
+
+    // Sin audio de pestaña
+    p = await capPage({ audio: false }); await openYT(p); await p.fill("#ytEnd", "0:03"); await markPrev(p); await p.click("#ytRec");
+    await waitClip(p);
+    await p.waitForFunction(() => /sin audio/.test(document.querySelector("#toast").textContent), null, { timeout: 5000 });
+    ok("captura sin audio: lo avisa y explica cómo marcar «Compartir audio»", (await p.evaluate(() => window.__studio.audio)) === null && /Compartir audio/.test(await p.textContent("#toast")) && /sin audio/.test(await p.textContent("#vInfo")));
+    await p.context().close();
+
+    // No se pudo recortar al reproductor
+    p = await capPage({ crop: "fail" }); await openYT(p); await p.fill("#ytEnd", "0:03"); await markPrev(p); await p.click("#ytRec");
+    await waitClip(p);
+    await p.waitForFunction(() => /No se pudo recortar/.test(document.querySelector("#toast").textContent), null, { timeout: 5000 });
+    ok("si falla Region Capture: graba la pestaña y lo explica (usar Recortar)", (await p.evaluate(() => window.__stub.cropped)) === false && /Recortar/.test(await p.textContent("#toast")));
+    await p.context().close();
+
+    // Errores del reproductor y falta de conexión
+    p = await capPage({ ytError: 101 }); await p.fill("#ytIn", "https://youtu.be/dQw4w9WgXcQ"); await p.click("#ytGo");
+    await p.waitForFunction(() => /no permite reproducirlo/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 5000 });
+    ok("video que no permite incrustarse: mensaje claro y captura deshabilitada", await p.$eval("#ytRec", (b) => b.disabled));
+    await p.context().close();
+
+    p = await newPage(browser, { viewport: { width: 1440, height: 900 } });
+    await p.context().addInitScript(installStubs, { noYT: true });
+    await p.context().route("https://www.youtube.com/**", (r) => r.abort());
+    await p.goto(URL + "#studio"); await p.click('[data-tool="captura"]');
+    await p.fill("#ytIn", "https://youtu.be/dQw4w9WgXcQ"); await p.click("#ytGo");
+    await p.waitForFunction(() => /No se pudo cargar el reproductor/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 8000 });
+    ok("sin conexión con YouTube: mensaje claro y nada simulado", (await p.locator(".yt-fail").count()) === 1 && (await p.$eval("#ytRec", (b) => b.disabled)));
+    await p.context().close();
+
+    // Navegador sin captura (iPhone, Android…)
+    p = await capPage({ noYT: true, noGDM: true }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    ok("sin getDisplayMedia: explica que no está disponible y no ofrece controles falsos", /no puede capturar pantalla/.test(await p.textContent("#toolPanel")) && (await p.locator("#ytIn, #ytRec").count()) === 0 && /no disponible/i.test(await p.textContent("#orig")));
+    ok("esa pantalla no desborda en móvil", await noOverflow(p));
+    await shot(p, `${OUT}/mobile-captura-no-disponible.png`);
+    await p.context().close();
+
+    // Grabar otra pestaña o ventana
+    p = await capPage(); await markPrev(p);
+    await p.click(".yt-more summary"); await p.click("#ytTab");
+    await p.waitForFunction(() => window.__studio.capturing && /Grabando/.test(document.querySelector("#origTime").textContent), null, { timeout: 8000 });
+    ok("otra pestaña: pide captura sin forzar la pestaña actual y el botón pasa a «Detener»", await p.evaluate(() => { const c = window.__stub.gdmCalls[0]; return c.preferCurrentTab === undefined && c.audio === true && /Detener/.test(document.querySelector("#ytTab").textContent); }));
+    await p.waitForTimeout(2500); await p.click("#ytTab");
+    await waitClip(p);
+    ok("otra pestaña: el clip se abre desde el segundo 0", await p.evaluate(() => window.__studio.o.start === 0 && window.__studio.v.duration > 1.5 && !!window.__studio.audio));
+    await p.context().close();
+
+    // Salir del Studio mientras graba
+    p = await capPage(); await openYT(p); await p.fill("#ytEnd", "0:30");
+    await p.click("#ytRec"); await p.waitForFunction(() => window.__studio.capturing && /Grabando/.test(document.querySelector("#ytMsg").textContent), null, { timeout: 10000 });
+    await p.evaluate(() => (location.hash = "#explorar")); await p.waitForSelector(".pack-card");
+    await p.waitForFunction(() => window.__stub.stream.getTracks().every((t) => t.readyState === "ended"), null, { timeout: 5000 });
+    ok("salir del Studio durante la captura detiene la grabación y cierra el reproductor", await p.evaluate(() => window.__stub.players[0].destroyed === true));
+    await p.waitForTimeout(500);
+    ok("sin errores de consola al salir en plena captura", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+
     /* ================= MÓVIL / TÁCTIL ================= */
     console.log("\n▶ Móvil (390×844, táctil)");
     p = await newPage(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });

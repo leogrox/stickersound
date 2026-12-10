@@ -167,6 +167,17 @@ input:focus, select:focus { outline: none; border-color: var(--green2); }
 .studio input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--lime); } .chk { display: flex; align-items: center; gap: 10px; margin: 10px 0; min-height: 40px; cursor: pointer; }
 .urlrow { display: flex; gap: 8px; } .urlrow input { margin: 0; min-width: 0; } .urlrow .btn { flex: none; }
 .info.err { color: #ffb4a8; }
+.info.ok { color: var(--lime); } .info.warn { color: #e8d38a; }
+/* Captura de YouTube: el recuadro .yt-frame es lo único que se graba (sin esquinas redondeadas para no incluir fondo) */
+.yt-frame { position: relative; background: #000; } .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.yt-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #ffb4a8; font-size: .9rem; }
+.drop.static { cursor: default; } .drop.static:hover { border-color: var(--dkline); color: var(--dkmut); }
+.cap-wide .st-panes { grid-template-columns: 3fr 2fr; } .cap-wide .st-panes .st-pane:first-child .st-media { height: clamp(240px, 32vw, 420px); }
+.btn.sm { min-height: 36px; padding: 6px 10px; font-size: .78rem; margin-top: 6px; width: 100%; }
+.rec-btn.stop { background: #ff6b5b; color: #2a0804; }
+#origTime.rec { color: #ff8b7d; font-weight: 700; }
+.yt-more { margin: 10px 0; } .yt-more summary::before { content: "▸"; margin-right: 8px; transition: transform .15s; } .yt-more[open] summary::before { transform: rotate(90deg); } .yt-more summary { cursor: pointer; color: var(--dkt); font-size: .88rem; min-height: 36px; display: flex; align-items: center; }
+.studio.is-capturing ~ .gen-bar, .studio.is-capturing .st-tools, .studio.is-capturing .st-tl, .studio.is-capturing .st-top .gen { pointer-events: none; opacity: .5; }
 .colorin { padding: 4px; height: 46px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .miniplay { display: flex; align-items: center; gap: 10px; background: #0c110e; border: 1px solid var(--dkline); border-radius: 12px; padding: 8px 10px; }
 .miniplay button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--lime); color: #12210a; display: grid; place-items: center; cursor: pointer; flex: none; }

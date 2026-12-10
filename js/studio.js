@@ -51,7 +51,7 @@ const VIDEO_PAGE_HOSTS = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.c
 async function fetchVideoFile(raw, onProgress) {
   let u; try { u = new URL(raw.trim()); } catch (e) { throw new Error("Eso no parece un enlace válido."); }
   if (!/^https?:$/.test(u.protocol)) throw new Error("Usa un enlace que empiece por https://");
-  if (VIDEO_PAGE_HOSTS.test(u.hostname)) throw new Error("Ese enlace es una página, no un archivo de video. Descarga el video y súbelo con “Elegir clip o video”.");
+  if (VIDEO_PAGE_HOSTS.test(u.hostname)) throw new Error("Ese enlace es una página, no un archivo de video. Para YouTube usa la herramienta Capturar; en otros sitios descarga el video y súbelo con “Elegir clip o video”.");
   if (location.protocol === "https:" && u.protocol === "http:") throw new Error("Esta página es segura (https) y ese enlace no: usa un enlace https://");
   let res;
   try { res = await fetch(u, { mode: "cors", credentials: "omit" }); }
@@ -139,6 +139,7 @@ function Timeline(box, onChange) {
 /* ---------- Vista del Studio ---------- */
 const TOOLS = [
   { id: "video", label: "Video", icon: "video" },
+  { id: "captura", label: "Capturar", icon: "record" },
   { id: "imagen", label: "Imagen", icon: "image" },
   { id: "recortar", label: "Recortar", icon: "crop" },
   { id: "fondo", label: "Quitar fondo", icon: "wand", soon: true },
@@ -183,9 +184,15 @@ function viewStudio() {
     mode: "video", tool: "video", v: null, file: null, audio: null, strip: null, peaks: null, fmt: "webp",
     o: { start: 0, dur: 3, zoom: 1, panX: 0, panY: 0, round: true, text: "", color: "#111111" },
     cur: { img: null, imgUrl: null, emoji: "😎", text: "", color: "#111111", sound: "boing", custom: null, customPeaks: null, a0: 0, aLen: 3 },
-    playing: false, busy: false, results: [],
+    playing: false, busy: false, capturing: false, results: [],
   };
   const tl = Timeline($("#tl"), (start, dur) => setWindow(start, dur));
+  const locked = () => S.capturing && (toast("Hay una captura en curso: detenla primero."), true);
+  const cap = CaptureTool({
+    onLock(on) { S.capturing = on; $("#studio").classList.toggle("is-capturing", on); },
+    onClip: (file, m) => onCapture(file, m),
+  });
+  S.cap = cap; // para pruebas
 
   /* --- Lectura del estado según el modo --- */
   const synthPeaks = {};
@@ -245,10 +252,13 @@ function viewStudio() {
   /* --- Panel izquierdo (herramientas) y panel derecho (opciones) --- */
   function renderTools() {
     document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("on", b.dataset.tool === S.tool));
+    root.classList.toggle("cap-wide", S.tool === "captura");
   }
   function renderOrig() {
-    const box = $("#orig"); box.replaceChildren(); $("#origTitle").textContent = S.mode === "video" ? "Video original" : "Imagen original";
-    if (S.mode === "video") {
+    const box = $("#orig"); if (S.tool !== "captura") cap.leave();
+    box.replaceChildren(); $("#origTitle").textContent = S.tool === "captura" ? "Reproductor" : S.mode === "video" ? "Video original" : "Imagen original";
+    if (S.tool === "captura") cap.mountOrig(box);
+    else if (S.mode === "video") {
       if (S.v) { S.v.className = "orig-video"; box.appendChild(S.v); }
       else box.innerHTML = `<label class="drop" for="fileVideo">${icon("upload", 28)}<strong>Arrastra un video aquí</strong><span>o toca para elegir un archivo</span><small>MP4, MOV, WebM · hasta ${MAX_CLIP_S} s de recorte</small></label>`;
     } else if (S.cur.img) { const im = document.createElement("img"); im.src = S.cur.imgUrl; im.alt = "Imagen original"; box.appendChild(im); }
@@ -258,12 +268,13 @@ function viewStudio() {
     const p = $("#toolPanel"), t = S.tool, c = S.cur, o = S.o;
     const head = (h, sub) => `<h3>${h}</h3>${sub ? `<p class="sub">${sub}</p>` : ""}`;
     let html = "";
+    if (t === "captura") { p.innerHTML = cap.panel(); cap.afterPanel(); return; }
     if (t === "video") {
       html = head("Video", "Convierte un clip en sticker. El sonido del clip se conserva.") +
         `<label class="btn lime block" for="fileVideo">${icon("upload", 18)}${S.v ? "Cambiar video" : "Elegir clip o video"}</label>
          <label class="lbl" for="urlIn">O pega el enlace directo a un video (.mp4, .webm…)</label>
          <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn lime" id="urlGo">Cargar</button></div>
-         <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven. Usa solo videos que tengas derecho a usar.</p>
+         <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven aquí (para YouTube usa Capturar). Usa solo videos que tengas derecho a usar.</p>
          <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>`;
     } else if (t === "imagen") {
       html = head("Imagen o emoji", "Crea un sticker con una imagen y un sonido.") +
@@ -322,25 +333,36 @@ function viewStudio() {
   function setTool(id) {
     const tool = TOOLS.find((t) => t.id === id);
     if (tool.soon) return toast(`${tool.label} aún no está disponible`);
+    if (locked() || id === S.tool) return;
     S.tool = id;
-    if (id === "video") S.mode = "video";
+    if (id === "video" || id === "captura") S.mode = "video";
     if (id === "imagen") S.mode = "image";
     renderTools(); renderPanel(); renderOrig(); renderOpts(); redraw();
   }
 
   /* --- Carga de archivos --- */
   async function loadVideoSrc(file) {
+    if (locked()) return false;
     toast("Abriendo video…");
     try {
+      const v = await loadVideo(file); await finiteDuration(v);
+      const audio = await decodeAudioFile(file);
       if (S.v) URL.revokeObjectURL(S.v.src);
-      const v = await loadVideo(file), audio = await decodeAudioFile(file);
       Object.assign(S, { v, audio, file, mode: "video", peaks: audio ? bufPeaks(audio) : null, strip: null });
       S.o.start = 0; S.o.dur = Math.min(3, v.duration);
       S.strip = await makeStrip(v);
       S.tool = "video"; renderTools(); renderPanel(); renderOrig(); renderOpts(); redraw();
-    } catch (err) { toast(err.message); }
+      return true;
+    } catch (err) { toast(err.message); return false; }
+  }
+  async function onCapture(file, m) {
+    if (!(await loadVideoSrc(file))) return;
+    setWindow(m.offset, Math.min(MAX_CLIP_S, m.want, S.v.duration - m.offset));
+    if (!S.audio) toast("La captura salió sin audio. Al elegir la pestaña, marca «Compartir audio de la pestaña».");
+    else if (m.cropFailed) toast("No se pudo recortar al reproductor: se grabó la pestaña completa. Usa Recortar para encuadrar.");
   }
   async function loadImageSrc(file) {
+    if (locked()) return;
     try {
       const url = URL.createObjectURL(file), img = new Image(); img.src = url; await img.decode();
       if (S.cur.imgUrl) URL.revokeObjectURL(S.cur.imgUrl);
@@ -349,6 +371,7 @@ function viewStudio() {
     } catch (err) { toast("No se pudo abrir esa imagen"); }
   }
   async function loadAudioSrc(file) {
+    if (locked()) return;
     const ab = await decodeAudioFile(file);
     if (!ab) return toast("Ese archivo no tiene audio legible");
     Object.assign(S.cur, { custom: ab, customPeaks: bufPeaks(ab), a0: 0, aLen: Math.min(MAX_AUDIO_S, ab.duration) });
@@ -380,14 +403,15 @@ function viewStudio() {
   $("#tools").addEventListener("click", (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); });
 
   async function loadFromUrl() {
-    const inp = $("#urlIn"), btn = $("#urlGo"), msg = $("#urlMsg"); if (!inp || btn.disabled) return;
+    const inp = $("#urlIn"), btn = $("#urlGo"), msg = $("#urlMsg"); if (!inp || btn.disabled || locked()) return;
     btn.disabled = true; msg.classList.remove("err"); msg.textContent = "Conectando…";
     try { const f = await fetchVideoFile(inp.value, (m) => (msg.textContent = m)); await loadVideoSrc(f); }
     catch (err) { const m2 = $("#urlMsg"); if (m2) { m2.textContent = err.message; m2.classList.add("err"); } }
     finally { const b2 = $("#urlGo"); if (b2) b2.disabled = false; }
   }
-  $("#toolPanel").addEventListener("click", (e) => { if (e.target.closest("#urlGo")) loadFromUrl(); });
-  $("#toolPanel").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "urlIn") { e.preventDefault(); loadFromUrl(); } });
+  $("#toolPanel").addEventListener("click", (e) => { if (e.target.closest("#urlGo")) loadFromUrl(); else cap.click(e); });
+  $("#toolPanel").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "urlIn") { e.preventDefault(); loadFromUrl(); } else cap.keydown(e); });
+  $("#toolPanel").addEventListener("input", cap.input);
 
   // Arrastrar y soltar un video o imagen sobre el panel original.
   const pane = $("#paneOrig");
@@ -395,13 +419,14 @@ function viewStudio() {
   pane.addEventListener("dragleave", () => pane.classList.remove("over"));
   pane.addEventListener("drop", (e) => {
     e.preventDefault(); pane.classList.remove("over"); const f = e.dataTransfer.files[0]; if (!f) return;
+    if (locked()) return;
     if (f.type.startsWith("video/")) loadVideoSrc(f); else if (f.type.startsWith("image/")) loadImageSrc(f); else toast("Suelta un video o una imagen");
   });
 
   /* --- Reproducción --- */
   const setPlayIcon = (on) => { $("#tlPlay").innerHTML = icon(on ? "pause" : "play", 22); };
   async function playPreview() {
-    if (S.playing || S.busy) return;
+    if (S.playing || S.busy || locked()) return;
     if (S.mode === "video" && !S.v) return toast("Primero elige un video");
     const a = currentAudio();
     if (S.mode === "image" && !a) return toast("Elige un audio");
@@ -430,7 +455,7 @@ function viewStudio() {
     $("#studio").classList.toggle("is-busy", on);
   }
   async function generate() {
-    if (S.busy || S.playing) return;
+    if (S.busy || S.playing || locked()) return;
     if (S.mode === "video" && !S.v) return toast("Primero elige un video");
     const name = baseName(), fmt = S.fmt, a = currentAudio();
     if ((fmt === "wav" || (fmt === "mp4" && S.mode === "image")) && !a) return toast("Elige un audio");
@@ -475,6 +500,7 @@ function viewStudio() {
 
   studioCleanup = () => {
     document.body.classList.remove("route-studio");
+    cap.destroy();
     if (S.v) { S.v.pause(); URL.revokeObjectURL(S.v.src); }
     if (S.cur.imgUrl) URL.revokeObjectURL(S.cur.imgUrl);
     S.results.forEach((r) => URL.revokeObjectURL(r.url));
