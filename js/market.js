@@ -118,7 +118,7 @@ function viewPack(id) {
         <div class="price big">${money(p.price)}</div><div class="mut">${p.stickers.length} stickers · pago único</div>
         <button class="btn xl block" data-add="${p.id}" ${inCart ? "disabled" : ""}>${icon("cart", 20)}${inCart ? "En el carrito" : "Añadir al carrito"}</button>
         ${inCart ? `<a class="btn xl sec block" href="#carrito">Ir al carrito</a>` : ""}
-        <p class="mut small">${icon("info", 14)} Pago de demostración: aún no se cobra.</p>
+        <p class="mut small">${payOn() ? `${icon("lock", 14)} Pago con tarjeta en la página segura de Stripe.` : `${icon("info", 14)} Pago de demostración: aún no se cobra.`}</p>
       </aside>
     </section>
     ${more.length ? `<section class="sec"><h2>Más como este</h2><div class="pack-grid">${more.map(packCard).join("")}</div></section>` : ""}`;
@@ -157,8 +157,10 @@ function viewCreadores() {
 /* ---------- Carrito y entrega ---------- */
 function viewCarrito() {
   const items = cart.map(packById).filter(Boolean), total = items.reduce((a, p) => a + p.price, 0), saved = store.get("buyer", {});
+  const real = payOn(), waiting = real ? pendingPayments() : [];
   app.innerHTML = `
     <section class="page-head band"><h1>Carrito</h1></section>
+    ${waiting.length ? `<div class="notice">${icon("info", 16)}<span><strong>Tienes un pago en curso.</strong> Si ya pagaste, <a href="#pago/${waiting[waiting.length - 1]}">comprueba tu pago</a> para recibir tus packs.</span></div>` : ""}
     ${items.length ? `<section class="cart-grid">
       <div class="dt-wrap"><table class="dt"><caption class="sr">Packs en tu carrito</caption>
         <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Precio</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
@@ -169,10 +171,14 @@ function viewCarrito() {
             <td class="act"><button type="button" class="btn ghost sm" data-del="${p.id}" aria-label="Quitar ${esc(p.name)}">${icon("trash", 16)}</button></td></tr>`).join("")}</tbody>
         <tfoot><tr><th scope="row">Total</th><td class="num price">${money(total)}</td><td></td></tr></tfoot></table></div>
       <form class="card" id="checkout"><h2>Tus datos</h2>
-        <label class="lbl" for="ckEmail">Correo (para el recibo)</label><input id="ckEmail" name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="${esc(saved.email || "")}">
-        <label class="lbl" for="ckPhone">Tu número de WhatsApp con código de país</label><input id="ckPhone" name="phone" inputmode="tel" required autocomplete="tel" placeholder="+57 300 123 4567" value="${esc(saved.phone || "")}">
-        <div class="notice warn">${icon("info", 16)}<span><strong>Pago de demostración.</strong> No se cobra nada y el pedido se guarda solo en este navegador. Para cobrar de verdad hace falta una pasarela de pago y un servidor.</span></div>
-        <button class="btn xl block">Confirmar pedido de prueba · ${money(total)}</button></form>
+        <label class="lbl" for="ckEmail">${real ? "Correo del pedido" : "Correo (para el recibo)"}</label><input id="ckEmail" name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="${esc(saved.email || "")}">
+        <label class="lbl" for="ckPhone">${real ? "Tu número de WhatsApp (opcional; se queda en tu dispositivo)" : "Tu número de WhatsApp con código de país"}</label><input id="ckPhone" name="phone" inputmode="tel" ${real ? "" : "required"} autocomplete="tel" placeholder="+57 300 123 4567" value="${esc(saved.phone || "")}">
+        ${real
+          ? `<div class="notice">${icon("lock", 16)}<span><strong>Pago seguro con Stripe.</strong> Al pagar te llevamos a la página de pago de Stripe: StickerSound no ve ni guarda los datos de tu tarjeta. Al volver, tus packs aparecen aquí.</span></div>
+        <p class="notice err" id="payMsg" role="alert" hidden></p>
+        <button class="btn xl block">Pagar · ${money(total)}</button>`
+          : `<div class="notice warn">${icon("info", 16)}<span><strong>Pago de demostración.</strong> No se cobra nada y el pedido se guarda solo en este navegador. Para cobrar de verdad hace falta una pasarela de pago y un servidor.</span></div>
+        <button class="btn xl block">Confirmar pedido de prueba · ${money(total)}</button>`}</form>
     </section>` : `<div class="card empty">Tu carrito está vacío. <a href="#explorar">Explorar packs</a></div>`}`;
 }
 /* Dentro de la app: cómo añadir el pack. En el navegador: qué falta y dónde conseguirlo (sin simular nada). */
@@ -187,15 +193,33 @@ function waIntro() {
     <p>Con la app de StickerSound para Android, el pack se añade a WhatsApp con un botón, como en las apps de stickers. Desde el navegador solo se pueden enviar los stickers sueltos.</p>
     <a class="btn" href="#android">${icon("download", 18)}Ver la app para Android</a></section>`;
 }
-function viewEntrega(orderId) {
-  const order = store.get("orders", {})[orderId];
-  if (!order) { app.innerHTML = `<div class="card empty">Pedido no encontrado. <a href="#explorar">Volver al catálogo</a></div>`; return; }
+function viewEntrega(arg = "") {
+  const [rawId] = arg.split("."), known = Object.hasOwn(getOrders(), rawId) ? getOrders()[rawId] : null;
+  if (known && !known.real) return renderEntrega(rawId, known, false); // pedido de demostración, solo en este navegador
+  const o = payOn() && orderArg(arg, known);
+  if (!o) { app.innerHTML = `<div class="card empty">Pedido no encontrado. <a href="#explorar">Volver al catálogo</a></div>`; return; }
+  const { id: orderId, token } = o;
+  // Pedido real: el servidor confirma el pago y dice qué packs entregar.
+  app.innerHTML = `<section class="page-head band"><h1>Comprobando tu pedido</h1></section><section class="card" role="status" id="payState"><p>Un momento…</p></section>`;
+  payCall("order-status", { order_id: orderId, token }).then((r) => {
+    if (!$("#payState")) return; // se salió de esta pantalla
+    if (r.status === "pending") return (location.hash = `#pago/${orderId}.${token}`);
+    if (r.status !== "paid") return payCard(r.status, orderId);
+    renderEntrega(orderId, saveOrder(orderId, { real: true, token, packs: r.packs, paid: true }), true);
+  }).catch((e) => {
+    if (!$("#payState")) return;
+    if (e.status === 404) return payCard("not_found");
+    app.innerHTML = `<div class="card empty">No pudimos comprobar tu pedido. Revisa tu conexión y <a href="${entregaHref(orderId, token)}">vuelve a intentarlo</a>.</div>`;
+  });
+}
+function renderEntrega(orderId, order, real) {
   const packs = order.packs.map(packById).filter(Boolean);
+  const pageLink = real ? `${location.origin}${location.pathname}${entregaHref(orderId, order.token)}` : location.href;
   app.innerHTML = `
-    <section class="page-head band"><h1>¡Gracias!</h1><p>Pedido <strong>${esc(orderId)}</strong> · ${esc(order.email)} · pedido de demostración</p></section>
+    <section class="page-head band"><h1>¡Gracias!</h1><p>Pedido <strong>${esc(orderId)}</strong>${order.email ? ` · ${esc(order.email)}` : ""} · ${real ? "pago confirmado" : "pedido de demostración"}</p></section>
     <section class="card"><h2>Guarda esta página en tu WhatsApp</h2>
-      <a class="btn xl block" href="${waLink(order.phone, `Mis stickers StickerSound (pedido ${orderId}): ${location.href}`)}" target="_blank" rel="noopener">Enviar el enlace a mi chat de WhatsApp</a>
-      <p class="mut small">Abre tu chat contigo mismo con el enlace de esta página, para volver cuando quieras desde el móvil.</p></section>
+      <a class="btn xl block" href="${waLink(order.phone, `Mis stickers StickerSound (pedido ${orderId}): ${pageLink}`)}" target="_blank" rel="noopener">Enviar el enlace a mi chat de WhatsApp</a>
+      <p class="mut small">${real ? "Este enlace es tu llave: con él recuperas tus packs desde cualquier dispositivo. No lo compartas." : "Abre tu chat contigo mismo con el enlace de esta página, para volver cuando quieras desde el móvil."}</p></section>
     ${waIntro()}
     ${packs.map((p) => `
     <section class="card"><div class="line nb"><div class="grow"><h2>${esc(p.name)}</h2><span class="mut">${p.stickers.length} stickers</span></div>

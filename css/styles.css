@@ -252,6 +252,10 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 .wa-msg.ok { color: var(--ok); } .wa-msg.err { color: var(--err); }
 .deliver .st-tile .actions { display: grid; gap: 8px; }
 .apk-hash { display: block; margin: 0 0 16px; font: 400 12px/16px var(--mono); color: var(--text-2); word-break: break-all; }
+.card code { font: 400 13px/18px var(--mono); word-break: break-all; }
+.bar-ind { position: relative; height: 4px; margin: 16px 0; background: var(--line); overflow: hidden; }
+.bar-ind i { position: absolute; top: 0; bottom: 0; left: -30%; width: 30%; background: var(--accent); animation: ind 1.4s linear infinite; }
+@keyframes ind { to { left: 100%; } }
 
 /* ---------- Pie ---------- */
 #siteFooter { margin-top: 48px; background: var(--dk); color: var(--dk-text-2); font-size: 14px; line-height: 20px; }
@@ -413,4 +417,4 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 }
 @media (pointer: coarse) { .btn.sm { min-height: 44px; } .lib-chip { min-height: 44px; } .chip { min-height: 48px; } }
 @media (hover: none) { .hero-r:hover .mock { border-color: var(--dk-line); } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .bar-ind i { left: 0; width: 100%; opacity: .4; } }

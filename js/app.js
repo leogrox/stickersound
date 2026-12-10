@@ -2,7 +2,7 @@
 
 const ROUTES = {
   inicio: viewInicio, explorar: viewExplorar, pack: viewPack, creador: viewCreador, creadores: viewCreadores,
-  studio: viewStudio, carrito: viewCarrito, entrega: viewEntrega, android: viewAndroid,
+  studio: viewStudio, carrito: viewCarrito, pago: viewPago, entrega: viewEntrega, android: viewAndroid,
 };
 const ALIAS = { tienda: "explorar", crear: "studio", "": "inicio" };
 
@@ -45,6 +45,7 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "searchForm") { e.preventDefault(); market.q = $("#q").value.trim(); market.cat = "Todos"; location.hash === "#explorar" ? viewExplorar() : (location.hash = "#explorar"); return; }
   if (e.target.id !== "checkout") return;
   e.preventDefault();
+  if (payOn()) return startCheckout(e.target);
   const fd = new FormData(e.target), email = fd.get("email"), phone = String(fd.get("phone")).replace(/\D/g, "");
   if (phone.length < 8) return toast("Revisa tu número de WhatsApp");
   store.set("buyer", { email, phone });
@@ -59,6 +60,11 @@ document.addEventListener("input", (e) => {
   clearTimeout(qTimer); qTimer = setTimeout(() => { market.q = e.target.value.trim(); market.cat = "Todos"; if (location.hash === "#explorar") viewExplorar(); }, 180);
 });
 window.addEventListener("hashchange", route);
+
+// El proveedor de pagos vuelve a la web con ?pago=<pedido>.<token> (o ?pago=cancelado): se pasa a la ruta #pago
+// y se quita el token de la dirección.
+{ const back = new URLSearchParams(location.search).get("pago");
+  if (back && /^[A-Za-z0-9_.-]{1,120}$/.test(back)) history.replaceState(null, "", `${location.pathname}#pago/${back}`); }
 
 renderChrome();
 saveCart();

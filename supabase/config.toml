@@ -1,0 +1,13 @@
+project_id = "stickersound"
+
+# Configuración de las Edge Functions de StickerSound.
+# verify_jwt = false: el navegador (sin cuenta) y Stripe no envían un JWT de Supabase; cada función
+# valida lo suyo (CORS + token del pedido, o la firma del webhook).
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.order-status]
+verify_jwt = false
+
+[functions.payment-webhook]
+verify_jwt = false

@@ -60,7 +60,7 @@ function renderChrome() {
         <div><h2>Crear</h2><ul><li><a href="#studio">Sticker Studio</a></li><li><a href="#creadores">Para creadores</a></li></ul></div>
         <div><h2>Descargas</h2><ul><li><a href="#android">${icon("download", 16)}App para Android</a></li></ul></div>
       </div>
-      <p class="foot-note">Catálogo, perfiles y pagos de demostración: todavía no hay cuentas, cobros ni publicación de packs. El Studio y las exportaciones sí son reales.</p>
+      <p class="foot-note">${payOn() ? "Catálogo y perfiles de demostración: todavía no hay cuentas ni publicación de packs. Los pagos los procesa Stripe en su página segura; el Studio y las exportaciones son reales." : "Catálogo, perfiles y pagos de demostración: todavía no hay cuentas, cobros ni publicación de packs. El Studio y las exportaciones sí son reales."}</p>
     </div>`;
 }
 
