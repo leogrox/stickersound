@@ -1,7 +1,8 @@
 {
   "_": "Contrato del puente web ↔ app Android (window.StickerSoundNative). Lo leen las pruebas de Java y las de la web: si cambia, ambas lo notan.",
-  "api": 1,
+  "api": 2,
   "callback": "window.__ssNativeResult(requestId, json)",
+  "shared": "window.__ssShared() — la app avisa cuando otra app le comparte un video o un enlace",
   "methods": {
     "info":        { "args": [] },
     "packBegin":   { "args": ["packId"] },
@@ -12,6 +13,9 @@
     "packDelete":  { "args": ["packId"] },
     "stageFile":   { "args": ["name", "mime", "base64"] },
     "shareStaged": { "args": ["tokensJson", "text"] },
-    "saveFile":    { "args": ["name", "mime", "base64"] }
+    "saveFile":    { "args": ["name", "mime", "base64"] },
+    "sharedInfo":  { "args": [] },
+    "sharedRead":  { "args": ["offset", "length"] },
+    "sharedClear": { "args": [] }
   }
 }

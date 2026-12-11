@@ -2,12 +2,19 @@
    Expone window.StickerSoundNative con EXACTAMENTE los métodos de android/bridge-api.json y comprueba el número
    de argumentos, como hace WebView con la app real. Guarda lo que recibe en window.__native para inspeccionarlo.
    NO prueba la app: la parte de Android (validación, proveedor de contenido, intents) se prueba en android/app/src/test.
-   opts: { contract, whatsapp: "ok"|"none", add: "ok"|"cancel"|"validation"|"already"|"manual", commitError } */
+   opts: { contract, whatsapp: "ok"|"none", add: "ok"|"cancel"|"validation"|"already"|"manual", commitError,
+           shared: lo que otra app compartió — {kind:"video", name, mime, b64} | {kind:"link", url} | {kind:"error", code, error} | {kind:"loading"} }
+   window.__native.share(x) simula un nuevo «Compartir» con la app ya abierta (y avisa con __ssShared). */
 module.exports = function installNativeStub(opts) {
   const N = (window.__native = { calls: [], packs: {}, staged: {}, shared: [], saved: [], pendingAdd: null, opts });
   const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, FILE = /^[A-Za-z0-9_-]{1,40}\.(webp|png)$/;
   const ok = (extra = {}) => JSON.stringify({ ok: true, ...extra });
   const fail = (code, error) => JSON.stringify({ ok: false, code, error });
+  let shared = opts.shared || null, sharedId = shared ? 1 : 0, sharedBytes = null;
+  const setShared = (x) => { shared = x; sharedId++; sharedBytes = x && x.b64 ? Uint8Array.from(atob(x.b64), (c) => c.charCodeAt(0)) : null; };
+  setShared(shared); sharedId = shared ? 1 : 0;
+  N.share = (x) => { setShared(x); if (window.__ssShared) window.__ssShared(); };
+  N.reads = [];
   const finish = (id, r) => setTimeout(() => window.__ssNativeResult && window.__ssNativeResult(id, JSON.stringify(r)), 30);
 
   const impl = {
@@ -43,6 +50,22 @@ module.exports = function installNativeStub(opts) {
       N.shared.push({ files, text }); return ok();
     },
     saveFile: (name, mime, b64) => { N.saved.push({ name, mime, b64 }); return ok({ location: "Descargas/StickerSound/" + name }); },
+    sharedInfo: () => {
+      if (!shared) return ok({ kind: "none", id: sharedId });
+      if (shared.kind === "video") return ok({ kind: "video", id: sharedId, name: shared.name, mime: shared.mime, size: sharedBytes.length });
+      if (shared.kind === "link") return ok({ kind: "link", id: sharedId, url: shared.url, tiktok: /(^|\.)tiktok\.com$/.test(new URL(shared.url).hostname) });
+      return ok({ id: sharedId, ...shared });
+    },
+    sharedRead: (off, len) => {
+      if (typeof off !== "string" || typeof len !== "string") throw new Error("sharedRead: los argumentos deben ser texto");
+      if (!sharedBytes) return fail("no_shared", "No hay ningún video compartido");
+      const o = +off, n = Math.min(+len, opts.chunkMax || 2 * 1024 * 1024, sharedBytes.length - o); N.reads.push([o, +len]);
+      if (!(o >= 0) || n < 0) return fail("bad_request", "Trozo no válido");
+      let bin = ""; const part = sharedBytes.subarray(o, o + n);
+      for (let i = 0; i < part.length; i += 0x8000) bin += String.fromCharCode.apply(null, part.subarray(i, i + 0x8000));
+      return ok({ base64: btoa(bin), bytes: n });
+    },
+    sharedClear: () => { shared = null; sharedBytes = null; sharedId++; N.cleared = (N.cleared || 0) + 1; return ok(); },
   };
 
   const api = {};
@@ -53,6 +76,7 @@ module.exports = function installNativeStub(opts) {
       N.calls.push(name); return impl[name](...args);
     };
   }
-  for (const name of Object.keys(impl)) if (!opts.contract.methods[name]) throw new Error("El simulador tiene un método fuera del contrato: " + name);
+  // opts.old: simula una versión anterior de la app con un contrato recortado.
+  for (const name of Object.keys(impl)) if (!opts.old && !opts.contract.methods[name]) throw new Error("El simulador tiene un método fuera del contrato: " + name);
   window.StickerSoundNative = api;
 };

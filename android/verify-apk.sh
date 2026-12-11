@@ -45,6 +45,7 @@ check "proveedor de archivos compartidos NO exportado"  'block provider SharedFi
 check "solo se exportan la pantalla principal y el proveedor de stickers" \
   '[ "$(exported_components | tr "\n" " ")" = "io.github.leogrox.stickersound.MainActivity io.github.leogrox.stickersound.StickerContentProvider " ]'
 check "consulta a WhatsApp y WhatsApp Business (queries)" 'grep -q "=\"com.whatsapp\"" <<<"$tree" && grep -q "=\"com.whatsapp.w4b\"" <<<"$tree"'
+check "aparece en «Compartir» para videos y enlaces (SEND video/* y text/plain)" 'grep -q "android.intent.action.SEND\"" <<<"$tree" && grep -q "=\"video/\*\"" <<<"$tree" && grep -q "=\"text/plain\"" <<<"$tree"'
 
 # Métodos con @JavascriptInterface dentro del APK de publicación frente a los del contrato web ↔ app.
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

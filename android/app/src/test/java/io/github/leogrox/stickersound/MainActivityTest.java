@@ -133,4 +133,30 @@ public class MainActivityTest {
         assertFalse(q.contains("</script>"));
         assertTrue(q.contains("\\\""));
     }
+
+    @Test
+    public void aSharedLinkReachesTheBridgeAndThePageIsNotified() throws Exception {
+        client.onPageStarted(web, BuildConfig.START_URL, null);
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, "https://vm.tiktok.com/ZMabc123/");
+        activity.receive(i);
+        NativeBridge bridge = (NativeBridge) shadow.getJavascriptInterface("StickerSoundNative");
+        String kind = "loading";
+        for (int n = 0; n < 200 && kind.equals("loading"); n++) {
+            Thread.sleep(10);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            kind = new org.json.JSONObject(bridge.sharedInfo()).getString("kind");
+        }
+        assertEquals("link", kind);
+        assertEquals("window.__ssShared&&window.__ssShared()", shadow.getLastEvaluatedJavascript());
+    }
+
+    @Test
+    public void otherIntentsAreIgnored() throws Exception {
+        client.onPageStarted(web, BuildConfig.START_URL, null);
+        activity.receive(new Intent(Intent.ACTION_VIEW, Uri.parse("https://x.example/")));
+        NativeBridge bridge = (NativeBridge) shadow.getJavascriptInterface("StickerSoundNative");
+        assertEquals("none", new org.json.JSONObject(bridge.sharedInfo()).getString("kind"));
+    }
 }

@@ -657,7 +657,7 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     await p.waitForFunction(() => /Listo/.test(document.querySelector("#wa-reacciones").textContent), null, { timeout: 30000 });
     const okMsg = await p.textContent("#wa-reacciones");
     ok("al terminar avisa y recuerda que el pack no lleva sonido", /en tu WhatsApp/.test(okMsg) && /no llevan sonido/.test(okMsg), okMsg);
-    ok("llamó a la app en orden: begin → archivos → commit → add", await p.evaluate(() => { const c = window.__native.calls.filter((x) => x !== "info"); return c[0] === "packBegin" && c.slice(1, 8).every((x) => x === "packFile") && c[8] === "packCommit" && c[9] === "packAdd" && c.length === 10; }));
+    ok("llamó a la app en orden: begin → archivos → commit → add", await p.evaluate(() => { const c = window.__native.calls.filter((x) => x !== "info" && !x.startsWith("shared")); return c[0] === "packBegin" && c.slice(1, 8).every((x) => x === "packFile") && c[8] === "packCommit" && c[9] === "packAdd" && c.length === 10; }));
     let packRes = await verifyPack(p, "ss-reacciones");
     ok("el pack «reacciones» cumple las reglas de WhatsApp (6 stickers animados 512×512 < 500 KB, icono 96×96)", packRes.ok, packRes.out);
     ok("datos del pack: identificador, nombre, editor, emojis y texto de cada sticker",
@@ -700,6 +700,59 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     ok("no se crea ningún reproductor, ni se pide captura de pantalla, ni se pide nada a YouTube", await p.evaluate(() => window.__stub.players.length === 0 && window.__stub.gdmCalls.length === 0) && ytReq.length === 0, ytReq.join(","));
     ok("el resto del Studio sigue disponible dentro de la app (herramienta Video)", await p.evaluate(() => { document.querySelector('[data-tool="video"]').click(); return !!document.querySelector("#toolPanel"); }));
     ok("sin errores de consola en el Studio dentro de la app", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+
+    // «Compartir → Hacer sticker» desde otra app (TikTok guarda el video; la galería o la descarga lo comparten).
+    console.log("\n▶ App Android · recibir un video o un enlace compartido (TikTok)");
+    const sharedMp4 = fs.readFileSync(fx.mp4), sharedVideo = { kind: "video", name: "tiktok-guardado.mp4", mime: "video/mp4", b64: sharedMp4.toString("base64") };
+    p = await nativePage({ shared: sharedVideo, chunkMax: 40000 });
+    await p.goto(URL);
+    await p.waitForFunction(() => location.hash === "#studio" && window.__studio && window.__studio.file && window.__studio.file.name === "tiktok-guardado.mp4" && window.__studio.strip, null, { timeout: 20000 });
+    let sh2 = await p.evaluate(() => ({ size: window.__studio.file.size, type: window.__studio.file.type, reads: window.__native.reads, cleared: window.__native.cleared, dur: window.__studio.v.duration, audio: !!window.__studio.audio }));
+    ok("al abrir la app desde «Compartir», el video se abre en el editor", sh2.size === sharedMp4.length && sh2.type === "video/mp4" && sh2.dur > 5 && sh2.audio, JSON.stringify({ size: sh2.size, dur: sh2.dur }));
+    ok("el video se lee por trozos seguidos, sin huecos", sh2.reads.length === Math.ceil(sharedMp4.length / 40000) && sh2.reads.every((r, i) => r[0] === i * 40000), sh2.reads.length + " lecturas");
+    ok("una vez abierto se descarta de la app (no se vuelve a abrir)", sh2.cleared === 1);
+    await p.goto(URL + "#explorar"); await p.waitForSelector(".pack-grid");
+    await p.evaluate((v) => window.__native.share(v), { ...sharedVideo, name: "otro.mp4" });
+    await p.waitForFunction(() => location.hash === "#studio" && window.__studio.file && window.__studio.file.name === "otro.mp4" && window.__studio.strip, null, { timeout: 20000 });
+    ok("con la app ya abierta, compartir otro video lleva al editor con ese video", true);
+    await p.evaluate(() => window.__native.share({ kind: "link", url: "https://vm.tiktok.com/ZMabc123/" }));
+    await p.waitForSelector("#openTikTok");
+    ok("un enlace de TikTok lleva a la guía «Guardar video» con el botón para abrirlo en TikTok",
+      (await p.getAttribute("#openTikTok", "href")) === "https://vm.tiktok.com/ZMabc123/" && /Guardar video/.test(await p.textContent("#sharedMsg")) && /no descarga videos desde enlaces/.test(await p.textContent("#sharedMsg")));
+    ok("el botón de TikTok abre fuera de la app", (await p.getAttribute("#openTikTok", "rel")).includes("noopener"));
+    await p.evaluate(() => window.__native.share({ kind: "link", url: "https://ejemplo.com/video/1" }));
+    await p.waitForFunction(() => /ejemplo\.com/.test((document.querySelector("#sharedMsg") || {}).textContent || ""));
+    ok("un enlace de otra web explica que hay que guardar el video", (await p.locator("#openTikTok").count()) === 0 && /guarda el video/.test(await p.textContent("#sharedMsg")));
+    await p.evaluate(() => window.__native.share({ kind: "error", code: "too_big", error: "El video pesa más de 150 MB." }));
+    await p.waitForFunction(() => /150 MB/.test((document.querySelector("#sharedMsg") || {}).textContent || ""));
+    ok("si la app no pudo recibir el video, se muestra el motivo", /err/.test(await p.getAttribute("#sharedMsg", "class")));
+    ok("dentro de la app, la guía no ofrece descargar la app", (await p.locator('.traer a[href="#android"]').count()) === 0);
+    ok("la guía marca «Crear» en la navegación", (await p.locator('[data-nav="studio"].on').count()) >= 1);
+    ok("sin errores de consola al recibir lo compartido", p.errs.length === 0, p.errs.join("|"));
+    await p.context().close();
+    p = await nativePage({ shared: { kind: "link", url: "https://www.tiktok.com/@alguien/video/123" } }, { width: 390, height: 844 });
+    await p.goto(URL); await p.waitForSelector("#openTikTok");
+    ok("en móvil la guía de TikTok no desborda y su botón mide ≥ 44 px", (await noOverflow(p)) && (await p.locator("#openTikTok").boundingBox()).height >= 44);
+    await shot(p, `${OUT}/mobile-traer-tiktok.png`);
+    await p.context().close();
+    // Una app anterior (sin estos métodos) no debe romper la web.
+    const oldContract = { ...contract, methods: Object.fromEntries(Object.entries(contract.methods).filter(([k]) => !k.startsWith("shared"))) };
+    p = await newPage(browser, { viewport: { width: 1280, height: 900 } });
+    await p.addInitScript(installNativeStub, { contract: oldContract, old: true, whatsapp: "ok", add: "ok" });
+    await p.goto(URL); await p.waitForSelector(".hero-bank");
+    ok("con una versión anterior de la app (sin «Compartir»), la web carga igual", p.errs.length === 0 && (await p.evaluate(() => location.hash)) === "", p.errs.join("|"));
+    await p.context().close();
+    // En el navegador (sin app): la guía y la pista del editor.
+    p = await newPage(browser, { viewport: { width: 1280, height: 900 } });
+    await p.goto(URL + "#studio"); await p.waitForSelector("#toolPanel .tt-hint");
+    await p.click("#toolPanel .tt-hint"); await p.waitForSelector(".traer");
+    ok("el editor enlaza a la guía de TikTok y la guía ofrece la app de Android", (await p.locator('.traer a[href="#android"]').count()) === 1 && (await p.locator("#sharedMsg").count()) === 0);
+    ok("la guía dice que no se descargan videos de enlaces y respeta los derechos", /Guardar video/.test(await p.textContent(".traer")) && /derecho a usar/.test(await p.textContent(".traer")));
+    await p.goto(URL + "#tiktok"); await p.waitForSelector(".traer");
+    ok("#tiktok es un atajo a la guía", true);
+    await shot(p, `${OUT}/desktop-traer-tiktok.png`, true);
+    ok("sin errores de consola en la guía", p.errs.length === 0, p.errs.join("|"));
     await p.context().close();
 
     console.log("\n▶ App Android · respuestas de WhatsApp");

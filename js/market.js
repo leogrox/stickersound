@@ -256,6 +256,42 @@ function renderEntrega(orderId, order, real) {
 
 /* ---------- App para Android ---------- */
 const APK_DIR = "downloads/";
+/* Traer un video de TikTok (u otra app): con su botón oficial «Guardar video» y luego compartirlo con StickerSound.
+   No se descargan videos desde enlaces: TikTok no lo permite y haría falta un servidor. */
+function viewTraer() {
+  const inApp = nativeApp(), got = sharedIn && sharedIn.kind !== "video" ? sharedIn : null;
+  if (got) sharedDone();
+  let host = ""; try { host = got && got.url ? new URL(got.url).hostname : ""; } catch (e) { /* enlace raro: sin dominio */ }
+  const recv = !got ? "" : got.kind === "error" ? `<div class="notice err" id="sharedMsg">${icon("info", 16)}<span>${esc(got.error)}</span></div>`
+    : got.tiktok ? `<div class="notice" id="sharedMsg">${icon("info", 16)}<span>Recibimos un <strong>enlace</strong> de TikTok. StickerSound no descarga videos desde enlaces (TikTok no lo permite), pero se hace en dos toques: ábrelo, toca <strong>Compartir → Guardar video</strong> y comparte ese video con StickerSound.</span></div>
+       <a class="btn xl" id="openTikTok" href="${esc(got.url)}" target="_blank" rel="noopener noreferrer">${icon("video", 22)}Abrir en TikTok</a>`
+    : `<div class="notice warn" id="sharedMsg">${icon("info", 16)}<span>Recibimos un enlace de ${esc(host || "otra web")}. No descargamos videos desde enlaces: guarda el video en tu teléfono y compártelo con StickerSound, o elígelo en el editor.</span></div>`;
+  const step = (n, t, d) => `<div class="step"><span class="step-n" aria-hidden="true">0${n}</span><div><strong>${t}</strong><span>${d}</span></div></div>`;
+  app.innerHTML = `
+    <section class="page-head band"><h1>Convierte un TikTok en sticker</h1>
+      <p class="lead2">Usa el botón oficial de TikTok para guardar el video y ábrelo en StickerSound: elige los 3 segundos, añade texto y listo, con su sonido.</p></section>
+    <section class="sec traer">${recv}
+      <h2>${inApp ? "Con la app (Android)" : "Con la app de Android"}</h2>
+      <div class="steps steps3">
+        ${step(1, "Guarda el video en TikTok", "Toca <b>Compartir</b> (la flecha) y luego <b>Guardar video</b>.")}
+        ${step(2, "Compártelo con StickerSound", "En la notificación de descarga o en tu Galería toca <b>Compartir → Hacer sticker</b>.")}
+        ${step(3, "Se abre en el editor", "Elige el tramo, añade texto y envíalo a WhatsApp.")}
+      </div>
+      ${inApp ? "" : `<p class="mut">¿No tienes la app? <a href="#android">Descárgala para Android</a>.</p>`}
+      <h2>Sin la app (iPhone o computadora)</h2>
+      <div class="steps steps3">
+        ${step(1, "Guarda el video en TikTok", "<b>Compartir → Guardar video</b>. Queda en tus Fotos o Descargas.")}
+        ${step(2, "Abre el editor", "Toca <b>Crear sticker → Elegir clip o video</b> y elige el video guardado.")}
+        ${step(3, "Genera el sticker", "Todo se procesa en tu teléfono: el video no se sube a ningún servidor.")}
+      </div>
+      <a class="btn xl" href="#studio">${icon("sparkle", 22)}Abrir el editor</a>
+      <ul class="mut small traer-notes">
+        <li>Si TikTok no muestra «Guardar video», su autor desactivó las descargas: ese video no se puede usar.</li>
+        <li>El video guardado lleva la marca de agua de TikTok; con <b>Recortar</b> puedes dejarla fuera del cuadro.</li>
+        <li>Usa solo videos que tengas derecho a usar. Los stickers hechos con videos de otras personas son para tu uso personal, no para vender.</li>
+      </ul>
+    </section>`;
+}
 function viewAndroid() {
   const inApp = nativeApp();
   app.innerHTML = `
@@ -276,6 +312,7 @@ function viewAndroid() {
         <li>Muestra esta misma web dentro de la app.</li>
         <li>Añade los packs a WhatsApp o WhatsApp Business con la API oficial de apps de stickers.</li>
         <li>Comparte y guarda los archivos desde la app (se guardan en Descargas/StickerSound).</li>
+        <li>Aparece en «Compartir» como <b>Hacer sticker</b>: un video que guardaste de TikTok o de tu galería se abre directo en el editor. <a href="#traer">Cómo traer un TikTok</a>.</li>
         <li>Todo se procesa en el teléfono: tus clips no se suben a ningún servidor.</li></ul></div>
       <div class="info-card soon">${icon("info", 28)}<h2>Límites de esta versión</h2><ul>
         <li>Versión de prueba: aún sin validar en teléfonos reales con WhatsApp.</li>

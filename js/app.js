@@ -2,9 +2,9 @@
 
 const ROUTES = {
   inicio: viewInicio, explorar: viewExplorar, pack: viewPack, creador: viewCreador, creadores: viewCreadores,
-  studio: viewStudio, carrito: viewCarrito, pago: viewPago, entrega: viewEntrega, android: viewAndroid,
+  studio: viewStudio, carrito: viewCarrito, pago: viewPago, entrega: viewEntrega, android: viewAndroid, traer: viewTraer,
 };
-const ALIAS = { tienda: "explorar", crear: "studio", "": "inicio" };
+const ALIAS = { tienda: "explorar", crear: "studio", tiktok: "traer", "": "inicio" };
 
 let lastTap = -1e9;
 document.addEventListener("click", (e) => { if (e.target.closest?.('a[href^="#"], [data-q]')) lastTap = performance.now(); }, true);
@@ -85,3 +85,4 @@ window.addEventListener("hashchange", route);
 renderChrome();
 saveCart();
 route();
+checkShared(); // la app pudo abrirse desde «Compartir» de otra app

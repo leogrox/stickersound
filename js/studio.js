@@ -149,6 +149,7 @@ const TOOLS = [
 ];
 const canEncodeWebp = (() => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp"); } catch (e) { return false; } })();
 let studioCleanup = null;
+let studioTakeShared = null; // abre en el editor el video que otra app compartió con la app de Android
 
 function viewStudio() {
   if (studioCleanup) studioCleanup();
@@ -279,6 +280,7 @@ function viewStudio() {
          <label class="lbl" for="urlIn">O pega el enlace directo a un video (.mp4, .webm…)</label>
          <div class="urlrow"><input id="urlIn" type="url" inputmode="url" placeholder="https://…/clip.mp4" autocomplete="off"><button type="button" class="btn" id="urlGo">Cargar</button></div>
          <p class="info warn" id="urlMsg" role="status">Solo funciona con enlaces al archivo y de servidores que lo permitan. YouTube, TikTok o Instagram no sirven aquí (para YouTube usa Capturar). Usa solo videos que tengas derecho a usar.</p>
+         <a class="tt-hint" href="#traer">${icon("video", 18)}<span><strong>¿Un video de TikTok?</strong> Guárdalo con el botón de TikTok y ábrelo aquí. Te explicamos cómo.</span></a>
          <p class="info" id="vInfo">${S.v ? `${S.v.videoWidth}×${S.v.videoHeight} · ${S.v.duration.toFixed(1)} s · ${S.audio ? "con audio" : "sin audio (saldrá mudo)"}` : "Aún no has elegido un video."}</p>
          ${S.v && S.source ? `<p class="info src" id="vSource">${attribHtml(S.source)}</p>` : ""}`;
     } else if (t === "imagen") {
@@ -521,8 +523,18 @@ function viewStudio() {
     if (S.v) { S.v.pause(); URL.revokeObjectURL(S.v.src); }
     if (S.cur.imgUrl) URL.revokeObjectURL(S.cur.imgUrl);
     S.results.forEach((r) => URL.revokeObjectURL(r.url));
-    studioCleanup = null;
+    studioCleanup = studioTakeShared = null;
+  };
+  studioTakeShared = async () => {
+    const info = sharedIn; if (!info || info.kind !== "video" || locked()) return;
+    try {
+      const file = await nativeSharedFile(info, (f) => toast(`Recibiendo el video… ${Math.round(f * 100)} %`));
+      if (sharedIn !== info) return; // llegó otro mientras se leía
+      if (await loadVideoSrc(file)) toast("Video listo: elige los segundos del sticker");
+    } catch (err) { toast(err.message); }
+    finally { if (sharedIn === info) sharedDone(); }
   };
   window.__studio = S; // para pruebas
   renderTools(); renderPanel(); renderOrig(); renderOpts(); redraw();
+  if (sharedIn && sharedIn.kind === "video") studioTakeShared();
 }

@@ -92,6 +92,7 @@ public class NativeBridgeTest {
     private NativeBridge bridge;
     private final List<Object[]> saved = new ArrayList<>();
     private boolean saverFails = false;
+    private SharedInbox inbox;
     private final byte[] sticker = Fixtures.read("static-512.webp");
     private final byte[] tray = Fixtures.read("tray-96.png");
 
@@ -104,7 +105,7 @@ public class NativeBridgeTest {
             if (saverFails) throw new IOException("sin espacio");
             saved.add(new Object[] {name, mime, data});
             return "Descargas/StickerSound/" + name;
-        });
+        }, inbox = new SharedInbox(new java.io.File(ctx.getCacheDir(), "inbox"), ctx.getPackageName()));
     }
 
     /* ---- utilidades ---- */
@@ -461,5 +462,64 @@ public class NativeBridgeTest {
         assertFail("error", bridge.saveFile("a.wav", "audio/wav", "AAAA"));
         saverFails = false;
         assertFail("bad_data", bridge.saveFile("a.wav", "audio/wav", ""));
+    }
+
+    /* ---- lo que otra app comparte ---- */
+
+    private Intent sendVideo(Uri u) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("video/mp4");
+        i.putExtra(Intent.EXTRA_STREAM, u);
+        return i;
+    }
+
+    @Test
+    public void sharedVideoIsReadInChunksAndThenCleared() throws Exception {
+        byte[] video = new byte[5 * 1024 * 1024 + 123];
+        for (int i = 0; i < video.length; i++) video[i] = (byte) (i * 31 + 7);
+        Uri u = Uri.parse("content://com.zhiliaoapp.musically.files/video/1");
+        shadowOf(ctx.getContentResolver()).registerInputStream(u, new java.io.ByteArrayInputStream(video));
+        assertEquals("none", json(bridge.sharedInfo()).getString("kind"));
+        int t = inbox.begin();
+        assertEquals("loading", json(bridge.sharedInfo()).getString("kind"));
+        assertTrue(inbox.accept(t, ctx.getContentResolver(), sendVideo(u)));
+        JSONObject info = json(bridge.sharedInfo());
+        assertEquals("video", info.getString("kind"));
+        assertEquals("video/mp4", info.getString("mime"));
+        assertEquals(video.length, info.getLong("size"));
+        java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+        int calls = 0;
+        while (got.size() < video.length) {
+            JSONObject r = json(bridge.sharedRead(String.valueOf(got.size()), String.valueOf(64 * 1024 * 1024)));
+            assertTrue(r.toString(), r.getBoolean("ok"));
+            assertTrue("cada trozo respeta el tope", r.getInt("bytes") <= SharedInbox.MAX_CHUNK && r.getInt("bytes") > 0);
+            got.write(android.util.Base64.decode(r.getString("base64"), android.util.Base64.DEFAULT));
+            calls++;
+        }
+        assertEquals(3, calls);
+        assertTrue(java.util.Arrays.equals(video, got.toByteArray()));
+        assertEquals(0, json(bridge.sharedRead(String.valueOf(video.length), "10")).getInt("bytes"));
+        assertOk(bridge.sharedClear());
+        assertEquals("none", json(bridge.sharedInfo()).getString("kind"));
+        assertFail("no_shared", bridge.sharedRead("0", "10"));
+    }
+
+    @Test
+    public void sharedReadRejectsBadRanges() throws Exception {
+        Uri u = Uri.parse("content://com.android.providers.media.documents/document/video%3A9");
+        shadowOf(ctx.getContentResolver()).registerInputStream(u, new java.io.ByteArrayInputStream(new byte[100]));
+        assertTrue(inbox.accept(inbox.begin(), ctx.getContentResolver(), sendVideo(u)));
+        assertFail("bad_request", bridge.sharedRead("-1", "10"));
+        assertFail("bad_request", bridge.sharedRead("101", "10"));
+        assertFail("bad_request", bridge.sharedRead("0", "0"));
+        assertFail("bad_request", bridge.sharedRead("x", "10"));
+    }
+
+    @Test
+    public void sharedMethodsRefuseUntrustedPages() throws Exception {
+        host.trusted = false;
+        assertFail("untrusted", bridge.sharedInfo());
+        assertFail("untrusted", bridge.sharedRead("0", "10"));
+        assertFail("untrusted", bridge.sharedClear());
     }
 }

@@ -16,6 +16,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.File;
+
 import org.json.JSONObject;
 
 /**
@@ -31,6 +33,7 @@ public class MainActivity extends Activity implements NativeBridge.Host {
     private NativeBridge bridge;
     private volatile String pageUrl = "";
     private ValueCallback<Uri[]> fileCallback;
+    private SharedInbox inbox;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -39,9 +42,38 @@ public class MainActivity extends Activity implements NativeBridge.Host {
         web = new WebView(this);
         setContentView(web);
         configure(web);
-        bridge = new NativeBridge(this, new PackStore(getFilesDir()), Downloads::save);
+        inbox = new SharedInbox(new File(getCacheDir(), "inbox"), getPackageName());
+        bridge = new NativeBridge(this, new PackStore(getFilesDir()), Downloads::save, inbox);
         web.addJavascriptInterface(bridge, "StickerSoundNative");
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.START_URL);
+        // Al recrear la pantalla (girar, volver del historial) el Intent ya se había recibido.
+        boolean fromHistory = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (state == null && !fromHistory) receive(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        receive(intent);
+    }
+
+    /**
+     * Algo compartido desde otra app (un video guardado de TikTok, de la galería…, o un enlace). El video se
+     * copia en otro hilo; al terminar se avisa a la página, que lo abre en el editor.
+     */
+    void receive(Intent intent) {
+        if (!SharedInbox.isShare(intent)) return;
+        int ticket = inbox.begin();
+        notifyShared();
+        Intent copy = new Intent(intent);
+        new Thread(() -> {
+            if (inbox.accept(ticket, getContentResolver(), copy)) runOnUiThread(this::notifyShared);
+        }, "shared-inbox").start();
+    }
+
+    private void notifyShared() {
+        if (trusted()) web.evaluateJavascript("window.__ssShared&&window.__ssShared()", null);
     }
 
     private void configure(WebView v) {

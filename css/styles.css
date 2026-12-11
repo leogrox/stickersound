@@ -570,6 +570,17 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 @keyframes vt-out { to { opacity: 0; filter: blur(10px); transform: scale(.985); } }
 @keyframes vt-in { from { opacity: 0; filter: blur(10px); transform: translateY(18px); } }
 
+/* Traer de TikTok: pista en el editor y guía */
+.tt-hint { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--p40) 8%, transparent); color: var(--text-2); font-size: 13px; line-height: 18px; text-decoration: none; transition: border-color var(--t) var(--ease), background-color var(--t) var(--ease); }
+.tt-hint .ic { flex: none; color: var(--accent); margin-top: 1px; } .tt-hint strong { color: var(--text); }
+.tt-hint:hover { border-color: var(--p40); background: color-mix(in srgb, var(--p40) 14%, transparent); }
+.traer h2 { margin: 32px 0 16px; font-size: 20px; line-height: 28px; }
+.traer > h2:first-child { margin-top: 0; }
+.steps.steps3 { grid-template-columns: repeat(3, 1fr); }
+.traer .btn.xl { margin-top: 24px; } .traer .steps + p { margin-top: 12px; }
+.traer-notes { margin-top: 24px; padding-left: 20px; display: grid; gap: 6px; max-width: 72ch; }
+@media (max-width: 671px) { .steps.steps3 { grid-template-columns: 1fr; } }
+
 @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; } .nebula { transform: none; } }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .bar-ind i { left: 0; width: 100%; opacity: .4; } }

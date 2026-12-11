@@ -37,7 +37,7 @@ const logoMark = (s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 40 40
 const NAV = [
   { id: "inicio", label: "Inicio", icon: "home", href: "#inicio", match: ["inicio"], iconOnly: true },
   { id: "explorar", label: "Explorar packs", short: "Packs", icon: "store", href: "#explorar", match: ["explorar", "pack"] },
-  { id: "studio", label: "Crear stickers", short: "Crear", icon: "sparkle", href: "#studio", match: ["studio"] },
+  { id: "studio", label: "Crear stickers", short: "Crear", icon: "sparkle", href: "#studio", match: ["studio", "traer"] },
   { id: "creadores", label: "Para creadores", short: "Creadores", icon: "users", href: "#creadores", match: ["creadores", "creador"] },
 ];
 

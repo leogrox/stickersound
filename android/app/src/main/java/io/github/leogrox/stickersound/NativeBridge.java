@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * excepciones hacia la página. Solo responde si la página actual es la web de StickerSound.
  */
 final class NativeBridge {
-    static final int API = 1;
+    static final int API = 2;
     static final int REQ_ADD_PACK = 200;
     /** Tope de texto base64 por llamada (~18 MB de archivo). */
     static final int MAX_BASE64 = 24 * 1024 * 1024;
@@ -63,13 +63,15 @@ final class NativeBridge {
     private final Host host;
     private final PackStore store;
     private final Saver saver;
+    private final SharedInbox inbox;
     private String pendingId;
     private long pendingAt;
 
-    NativeBridge(Host host, PackStore store, Saver saver) {
+    NativeBridge(Host host, PackStore store, Saver saver, SharedInbox inbox) {
         this.host = host;
         this.store = store;
         this.saver = saver;
+        this.inbox = inbox;
     }
 
     /* ---------- Estado ---------- */
@@ -263,6 +265,42 @@ final class NativeBridge {
             JSONObject o = ok();
             put(o, "location", where);
             return o.toString();
+        });
+    }
+
+    /* ---------- Lo que otra app comparte con StickerSound ---------- */
+
+    /** Qué llegó por "Compartir": {kind: none|loading|video|link|error, ...}. */
+    @JavascriptInterface
+    public String sharedInfo() {
+        return guard(() -> inbox.info().toString());
+    }
+
+    /** Un trozo del video compartido en base64 (la web lo pide por partes para no pasar el límite del puente). */
+    @JavascriptInterface
+    public String sharedRead(String offset, String length) {
+        return guard(() -> {
+            long off;
+            int len;
+            try {
+                off = Long.parseLong(offset);
+                len = Integer.parseInt(length);
+            } catch (NumberFormatException e) {
+                return fail("bad_request", "Trozo no válido");
+            }
+            byte[] data = inbox.read(off, len);
+            JSONObject o = ok();
+            put(o, "base64", Base64.encodeToString(data, Base64.NO_WRAP));
+            put(o, "bytes", data.length);
+            return o.toString();
+        });
+    }
+
+    @JavascriptInterface
+    public String sharedClear() {
+        return guard(() -> {
+            inbox.clear();
+            return ok().toString();
         });
     }
 

@@ -116,3 +116,40 @@ async function runAddPack(btn, id) {
   if (r.ok) say("Listo: el pack está en tu WhatsApp. Ábrelo desde el teclado de stickers. Estos stickers no llevan sonido (el audio va aparte).", "ok");
   else say(r.message, r.code === "already_added" ? "ok" : "err");
 }
+
+/* --- Lo que otra app comparte con StickerSound (Android: «Compartir → Hacer sticker») ---
+   Un video guardado (TikTok «Guardar video», la galería, Descargas) se abre en el editor; un enlace lleva a la guía
+   «Traer de TikTok». La app guarda una sola cosa a la vez y avisa con window.__ssShared(). Las versiones de la app
+   anteriores a la 1.2 no tienen estos métodos: entonces no pasa nada. */
+const SHARED_CHUNK = 2 * 1024 * 1024;
+let sharedIn = null;
+const nativeCanReceive = () => nativeApp() && typeof window.StickerSoundNative.sharedInfo === "function";
+const b64ToBytes = (s) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+
+/* Lee el video compartido por trozos (cada llamada al puente tiene un tope) y lo devuelve como File. */
+async function nativeSharedFile(info, onProgress = () => {}) {
+  const parts = []; let off = 0;
+  while (off < info.size) {
+    const r = nativeCall("sharedRead", String(off), String(SHARED_CHUNK));
+    if (!r.ok) throw new Error(r.error || "No se pudo leer el video compartido");
+    if (!r.bytes) break;
+    parts.push(b64ToBytes(r.base64)); off += r.bytes; onProgress(off / info.size);
+    await new Promise((res) => setTimeout(res)); // deja respirar a la interfaz entre trozos
+  }
+  if (off !== info.size) throw new Error("El video compartido llegó incompleto");
+  return new File(parts, info.name || "video-compartido.mp4", { type: info.mime || "video/mp4" });
+}
+function sharedDone() { sharedIn = null; if (nativeCanReceive()) nativeCall("sharedClear"); }
+
+function checkShared() {
+  if (!nativeCanReceive()) return;
+  const r = nativeCall("sharedInfo");
+  if (!r.ok || r.kind === "none") return;
+  if (r.kind === "loading") return toast("Recibiendo el video…");
+  if (sharedIn && sharedIn.id === r.id) return;
+  sharedIn = r;
+  const want = r.kind === "video" ? "#studio" : "#traer";
+  if (location.hash === want) (want === "#studio" ? studioTakeShared && studioTakeShared() : viewTraer());
+  else location.hash = want;
+}
+window.__ssShared = checkShared;

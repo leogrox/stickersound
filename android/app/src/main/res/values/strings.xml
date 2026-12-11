@@ -5,4 +5,5 @@
     <string name="chooser_add_pack">Añadir a…</string>
     <string name="chooser_share">Compartir con…</string>
     <string name="chooser_files">Elige un archivo</string>
+    <string name="share_target">Hacer sticker</string>
 </resources>
