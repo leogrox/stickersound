@@ -2,7 +2,7 @@
 
 const app = $("#app");
 const market = { q: "", cat: "Todos", sort: "destacados", homeCat: "Todos" };
-const HOME_CATS = ["Todos", "Reacciones", "Animales", "Frases", "Emoticones", "Nuevos"];
+const HOME_CATS = ["Todos", "Reacciones", "Drama", "Ánimo", "Nuevos"];
 const EXPLORE_CATS = ["Todos", ...PACK_CATS, "Nuevos"];
 
 /* ---------- Carrito (demo local) ---------- */
@@ -33,7 +33,7 @@ function viewInicio() {
       <div class="mock" aria-hidden="true"><div class="mock-top">${logoMark(22)}<strong>Editor de Sticker</strong><span class="mock-gen">Generar sticker</span></div>
         <div class="mock-body">
           <div class="mock-tools">${["video", "image", "crop", "text", "audio"].map((i, n) => `<span class="${n ? "" : "on"}">${icon(i, 18)}</span>`).join("")}</div>
-          <div class="mock-mid"><div class="mock-pane"><canvas id="hcA" width="256" height="256"></canvas></div><div class="mock-pane checker"><canvas id="hcB" width="256" height="256"></canvas></div></div>
+          <div class="mock-mid"><div class="mock-pane"><video id="hcA" src="media/clips/reacciones-1.mp4" muted autoplay loop playsinline preload="metadata" aria-hidden="true"></video></div><div class="mock-pane"><img id="hcB" src="media/clips/reacciones-1.webp" alt=""></div></div>
           <div class="mock-opts"><b>Opciones</b><span>Formato</span><i>Sticker animado (WebP)</i><span>Calidad</span><i>512 × 512 px</i></div>
         </div>
         <div class="mock-tl"><canvas id="hcS" height="40"></canvas><canvas id="hcW" height="36"></canvas></div>
@@ -64,15 +64,11 @@ function viewInicio() {
   paintHero();
 }
 function paintHero() {
-  const st = { emoji: "😎", text: "", id: "hero" };
-  const a = $("#hcA"), b = $("#hcB"); if (!a) return;
-  const ga = a.getContext("2d"); ga.fillStyle = "#262626"; ga.fillRect(0, 0, 256, 256);
-  const big = stickerCanvas(st, 0.1); ga.drawImage(big, 28, 20, 200, 200);
-  b.getContext("2d").drawImage(stickerCanvas({ ...st, emoji: "😎", text: "¡LISTO!" }, 0.1), 0, 0, 256, 256);
-  const s = $("#hcS"), w = $("#hcW"), W = s.clientWidth || 360, dpr = 2;
+  const s = $("#hcS"), w = $("#hcW"); if (!s) return;
+  const W = s.clientWidth || 360, dpr = 2;
   s.width = W * dpr; s.height = 40 * dpr; w.width = W * dpr; w.height = 36 * dpr;
-  const gs = s.getContext("2d"), n = 12, cw = (W * dpr) / n;
-  for (let i = 0; i < n; i++) gs.drawImage(stickerCanvas(st, i * 0.08), i * cw, 0, cw, 40 * dpr);
+  const frame = new Image(); frame.src = mini(packById("reacciones").stickers[1]);
+  frame.decode().then(() => { const gs = s.getContext("2d"), n = Math.ceil(W / 40), cw = (W * dpr) / n; for (let i = 0; i < n; i++) gs.drawImage(frame, i * cw, 0, cw, 40 * dpr); }).catch(() => {});
   const pk = peaksOf([synth("fanfarria")], 140), gw = w.getContext("2d"); gw.fillStyle = "#be95ff";
   const bw = (W * dpr) / pk.length;
   pk.forEach((p, i) => { const h = Math.max(3, p * 34 * dpr); gw.fillRect(i * bw, (36 * dpr - h) / 2, bw * 0.6, h); });
@@ -106,11 +102,11 @@ function viewPack(id) {
           <p class="tap-hint">${icon("audio", 16)}Toca un sticker para oír su sonido de muestra</p></div>
         <div class="pp-desc"><h2>Qué incluye</h2><p>${esc(p.desc)}</p>
           <ul class="incl">
-            <li>${icon("check", 18)}${p.stickers.length} stickers en WebP de 512 × 512 px</li>
+            <li>${icon("check", 18)}${p.stickers.length} stickers animados en WebP de 512 × 512 px</li>
             <li>${icon("check", 18)}Una versión en video con el sonido incluido, por sticker</li>
-            <li>${icon("check", 18)}El audio de cada sticker en un archivo aparte (WAV)</li>
+            <li>${icon("check", 18)}El audio de cada sticker en un archivo aparte (M4A)</li>
           </ul>
-          <p class="mut small">Los sonidos son sintetizados y no tienen derechos de autor. WhatsApp aún no tiene compatibilidad comprobada con sonido dentro del sticker, por eso animación y audio se entregan por separado.</p></div>
+          <p class="mut small">Clips y sonidos de muestra de Mixkit (licencia gratuita), mientras la tienda está en construcción. WhatsApp aún no tiene compatibilidad comprobada con sonido dentro del sticker, por eso animación y audio se entregan por separado.</p></div>
       </div>
       <aside class="pp-buy">
         <span class="chip-s">${esc(p.cat)}</span>${p.nuevo ? `<span class="tag-new inline">Nuevo</span>` : ""}

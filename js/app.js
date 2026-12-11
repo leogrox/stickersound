@@ -23,18 +23,18 @@ document.addEventListener("click", async (e) => {
   const d = t.dataset;
   if (d.hcat) { market.homeCat = d.hcat; viewInicio(); }
   else if (d.cat) { market.cat = d.cat; viewExplorar(); }
-  else if (d.play) { const s = stickerById(d.play); bounce(t); playSamples(synth(s.sound)); }
+  else if (d.play) { const s = stickerById(d.play); bounce(t); playClip(s); }
   else if (d.add) { addToCart(d.add); viewPack(d.add); }
   else if (d.del) { cart = cart.filter((x) => x !== d.del); saveCart(); viewCarrito(); }
   else if (d.wapack) runAddPack(t, d.wapack);
-  else if (d.webp) { const s = stickerById(d.webp); shareFiles([new File([await stickerWebp(s)], s.id + ".webp", { type: "image/webp" })]); }
-  else if (d.wav) { const s = stickerById(d.wav); shareFiles([new File([wavBlob(synth(s.sound))], s.id + ".wav", { type: "audio/wav" })]); }
+  else if (d.webp) shareFiles([await clipFile(stickerById(d.webp), "webp")]);
+  else if (d.wav) shareFiles([await clipFile(stickerById(d.wav), "m4a")]);
   else if (d.allwebp) {
     const p = packById(d.allwebp);
-    shareFiles(await Promise.all(p.stickers.map(async (s) => new File([await stickerWebp(s)], s.id + ".webp", { type: "image/webp" }))), p.name);
+    shareFiles(await Promise.all(p.stickers.map((s) => clipFile(s, "webp"))), p.name);
   } else if (d.vid) {
-    const s = stickerById(d.vid), label = t.textContent; t.disabled = true; t.textContent = "Creando…";
-    try { await shareFiles([await stickerVideo(s, synth(s.sound), SR, s.id)]); }
+    const s = stickerById(d.vid), label = t.textContent; t.disabled = true; t.textContent = "Preparando…";
+    try { await shareFiles([await clipFile(s, "mp4")]); }
     catch (err) { toast("No se pudo crear el video: " + err.message); }
     finally { t.disabled = false; t.textContent = label; }
   }

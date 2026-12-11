@@ -44,7 +44,7 @@ def check(d):
             else:
                 total = 0
                 for k in range(n):
-                    im.seek(k); dur = im.info.get("duration", 0); total += dur
+                    im.seek(k); im.load(); dur = im.info.get("duration", 0); total += dur
                     if dur < 8: errs.append("sticker %d: cuadro %d dura %d ms (mín. 8)" % (i, k, dur)); break
                 if total > 10000: errs.append("sticker %d dura %d ms (máx. 10000)" % (i, total))
         elif n > 1: errs.append("sticker %d está animado y el pack es fijo" % i)

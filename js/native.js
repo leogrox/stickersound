@@ -61,21 +61,21 @@ async function nativeSaveFile(f) {
 const WA_MIN = 3, WA_MAX = 30;
 const waPackId = (p) => "ss-" + p.id;
 
-/* Icono del pack: 96 × 96 px PNG, hecho con el primer sticker. */
+/* Icono del pack: 96 × 96 px PNG, hecho con la miniatura del primer sticker. */
 async function waTray(st) {
+  const img = new Image(); img.src = mini(st); await img.decode();
   const c = document.createElement("canvas"); c.width = c.height = 96;
-  c.getContext("2d").drawImage(stickerCanvas(st), 0, 0, 96, 96);
+  c.getContext("2d").drawImage(img, 0, 0, 96, 96);
   return toBlob(c, "image/png");
 }
 
-/* Arma los archivos y datos del pack con el mismo motor que las exportaciones (stickerWebp: 512×512, < 100 KB). */
+/* Arma los archivos y datos del pack con los stickers animados del catálogo (WebP 512×512, < 500 KB). */
 async function buildWaPack(p) {
   const n = p.stickers.length;
   if (n < WA_MIN || n > WA_MAX) throw new Error(`WhatsApp pide entre ${WA_MIN} y ${WA_MAX} stickers por pack`);
   const files = [], list = [];
   for (const [i, s] of p.stickers.entries()) {
-    const blob = await stickerWebp(s);
-    if (!blob || blob.type !== "image/webp") throw new Error("Este dispositivo no pudo crear los stickers en WebP");
+    const blob = await clipFile(s, "webp");
     const file = `s${String(i + 1).padStart(2, "0")}.webp`;
     files.push({ name: file, blob });
     list.push({ file, emojis: [s.emoji], alt: s.text });
@@ -84,7 +84,7 @@ async function buildWaPack(p) {
   if (!tray) throw new Error("No se pudo crear el icono del pack");
   files.push({ name: "tray.png", blob: tray });
   const website = location.protocol === "https:" ? new URL("./", location.href).href : "";
-  return { id: waPackId(p), files, meta: { name: p.name, publisher: creatorById(p.creator).name, website, tray: "tray.png", animated: false, stickers: list } };
+  return { id: waPackId(p), files, meta: { name: p.name, publisher: creatorById(p.creator).name, website, tray: "tray.png", animated: true, stickers: list } };
 }
 
 /* Entrega el pack a la app y le pide a WhatsApp que lo añada. Devuelve {ok, added} o {ok:false, code, message}. */

@@ -118,7 +118,7 @@ document.getElementById("cancel").onclick = async () => { location.href = (await
     /* ---------- 3. Cancelar y pagar más tarde ---------- */
     console.log("▶ Cancelar en Stripe, y pago que llega mientras la web espera");
     p = await newPage({ viewport: { width: 390, height: 844 } });
-    await checkout(p, ["amor"]);
+    await checkout(p, ["animo"]);
     await p.waitForURL("https://checkout.stripe.com/**");
     await p.click("#cancel");
     await p.waitForURL(/#carrito$/);
@@ -159,15 +159,15 @@ document.getElementById("cancel").onclick = async () => { location.href = (await
     /* ---------- 5. Errores ---------- */
     console.log("▶ Errores en el pago");
     const spam = "spam@example.com";
-    for (let i = 0; i < 5; i++) await fetch(pay.url + "/create-checkout", { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:8779" }, body: JSON.stringify({ email: spam, packs: ["amor"] }) });
+    for (let i = 0; i < 5; i++) await fetch(pay.url + "/create-checkout", { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:8779" }, body: JSON.stringify({ email: spam, packs: ["animo"] }) });
     p = await newPage();
-    await checkout(p, ["amor"], spam);
+    await checkout(p, ["animo"], spam);
     await p.waitForSelector("#payMsg:not([hidden])");
     ok("demasiados pagos pendientes: mensaje claro y el botón vuelve a estar disponible", /varios pagos sin terminar/.test(await p.textContent("#payMsg")) && (await p.getAttribute("#payMsg", "role")) === "alert" && !(await p.$eval("#checkout .btn.xl", (b) => b.disabled)) && /^Pagar · /.test((await p.textContent("#checkout .btn.xl")).trim()));
     await p.context().close();
     p = await newPage();
     await p.context().route("**/create-checkout", (r) => r.abort());
-    await checkout(p, ["amor"]);
+    await checkout(p, ["animo"]);
     await p.waitForSelector("#payMsg:not([hidden])");
     ok("sin conexión con el servidor de pagos: lo explica y se puede reintentar", /No hay conexión con el servidor de pagos/.test(await p.textContent("#payMsg")) && !(await p.$eval("#checkout .btn.xl", (b) => b.disabled)));
     await p.context().close();
@@ -193,7 +193,7 @@ document.getElementById("cancel").onclick = async () => { location.href = (await
     /* ---------- 7. Sin servidor configurado la tienda sigue siendo de demostración ---------- */
     console.log("▶ Sin payApi: demostración honesta");
     p = await newPage({}, { payApi: "", supportEmail: "" });
-    await p.goto(SITE); await p.evaluate(() => localStorage.setItem("cart", JSON.stringify(["amor"])));
+    await p.goto(SITE); await p.evaluate(() => localStorage.setItem("cart", JSON.stringify(["animo"])));
     await p.goto(SITE + "#carrito"); await p.reload();
     ok("sin payApi el carrito sigue diciendo «Pago de demostración» y no ofrece pagar", /Pago de demostración/.test(await p.textContent("#checkout")) && /Confirmar pedido de prueba/.test(await p.textContent("#checkout .btn.xl")));
     await p.goto(SITE + "#pago/" + "0".repeat(8) + "-0000-4000-8000-" + "0".repeat(12) + "." + "x".repeat(43));

@@ -72,7 +72,7 @@ const dbRow = async (id) => (await pg.query("select * from public.orders where i
 
 /* ---------- crear el pago ---------- */
 test("crear pago: devuelve pedido, token y la URL de Stripe; el servidor pone precios, línea por línea", async () => {
-  const { res, body } = await buy(["reacciones", "amor"]);
+  const { res, body } = await buy(["reacciones", "animo"]);
   assert.equal(res.status, 200);
   assert.match(body.order_id, /^[0-9a-f-]{36}$/);
   assert.match(body.token, /^[A-Za-z0-9_-]{43}$/);
@@ -93,7 +93,7 @@ test("crear pago: devuelve pedido, token y la URL de Stripe; el servidor pone pr
     "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": "199",
     "line_items[0][price_data][product_data][name]": "Reacciones épicas", "line_items[0][price_data][product_data][metadata][pack_id]": "reacciones",
     "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": "149",
-    "line_items[1][price_data][product_data][name]": "Amor y cariño", "line_items[1][price_data][product_data][metadata][pack_id]": "amor",
+    "line_items[1][price_data][product_data][name]": "Dale, tú puedes", "line_items[1][price_data][product_data][metadata][pack_id]": "animo",
   });
 
   const row = await dbRow(body.order_id);
@@ -119,13 +119,13 @@ test("crear pago: el token solo se guarda como hash y nunca aparece en la base n
 
 test("crear pago: peticiones inválidas se rechazan antes de llegar a Stripe", async () => {
   const cases = [
-    [{ email: "no-es-correo", packs: ["amor"] }, 400, "invalid_email"],
-    [{ packs: ["amor"] }, 400, "invalid_email"],
+    [{ email: "no-es-correo", packs: ["animo"] }, 400, "invalid_email"],
+    [{ packs: ["animo"] }, 400, "invalid_email"],
     [{ email: "a@b.co", packs: [] }, 400, "invalid_items"],
-    [{ email: "a@b.co", packs: "amor" }, 400, "invalid_items"],
+    [{ email: "a@b.co", packs: "animo" }, 400, "invalid_items"],
     [{ email: "a@b.co", packs: [1] }, 400, "invalid_items"],
     [{ email: "a@b.co", packs: ["Amor Y"] }, 400, "invalid_items"],
-    [{ email: "a@b.co", packs: Array(21).fill("amor") }, 400, "invalid_items"],
+    [{ email: "a@b.co", packs: Array(21).fill("animo") }, 400, "invalid_items"],
     [{ email: "a@b.co", packs: ["no-existe"] }, 400, "unknown_pack"],
   ];
   for (const [body, status, error] of cases) {
@@ -135,7 +135,7 @@ test("crear pago: peticiones inválidas se rechazan antes de llegar a Stripe", a
   for (const raw of ["no json", "[]", "null", "42"]) {
     assert.equal((await handlers.createCheckout(post(null, { raw }))).status, 400, raw);
   }
-  assert.equal((await handlers.createCheckout(post(null, { raw: JSON.stringify({ email: "a@b.co", packs: ["amor"], relleno: "x".repeat(5000) }) }))).status, 413);
+  assert.equal((await handlers.createCheckout(post(null, { raw: JSON.stringify({ email: "a@b.co", packs: ["animo"], relleno: "x".repeat(5000) }) }))).status, 413);
   assert.equal(stripeCalls.length, 0);
 });
 
@@ -143,7 +143,7 @@ test("crear pago: a la sexta compra pendiente del mismo correo responde 429", as
   for (let i = 0; i < 5; i++) assert.equal((await buy()).res.status, 200);
   const { res, body } = await buy();
   assert.deepEqual([res.status, body.error], [429, "too_many_pending"]);
-  assert.equal((await buy(["amor"], "otra@correo.com")).res.status, 200);
+  assert.equal((await buy(["animo"], "otra@correo.com")).res.status, 200);
 });
 
 test("crear pago: si Stripe falla, 502, el pedido queda fallido y no se filtra ninguna clave", async () => {
@@ -185,10 +185,10 @@ test("CORS: solo responde al origen del sitio, nunca con *", async () => {
   assert.match(pre.headers.get("access-control-allow-methods"), /POST/);
   assert.equal(pre.headers.get("access-control-allow-headers"), "content-type");
 
-  const ok = await handlers.createCheckout(post({ email: "a@b.co", packs: ["amor"] }));
+  const ok = await handlers.createCheckout(post({ email: "a@b.co", packs: ["animo"] }));
   assert.equal(ok.headers.get("access-control-allow-origin"), ORIGIN);
 
-  const evil = await handlers.createCheckout(post({ email: "a@b.co", packs: ["amor"] }, { origin: "https://malo.example.com" }));
+  const evil = await handlers.createCheckout(post({ email: "a@b.co", packs: ["animo"] }, { origin: "https://malo.example.com" }));
   assert.equal(evil.status, 403);
   assert.notEqual(evil.headers.get("access-control-allow-origin"), "*");
   assert.equal(stripeCalls.length, 1, "la petición de otro origen no llegó a Stripe");
@@ -199,13 +199,13 @@ test("CORS: solo responde al origen del sitio, nunca con *", async () => {
 
 /* ---------- estado del pedido ---------- */
 test("estado: pendiente no entrega packs; pagado sí; reembolsado vuelve a no entregarlos", async () => {
-  const o = await bought(["reacciones", "amor"]);
+  const o = await bought(["reacciones", "animo"]);
   let s = await status(o);
   assert.deepEqual(s.body, { status: "pending", amount_cents: 348, currency: "usd" });
 
   assert.equal((await (await hook(completed(o))).json()).outcome, "paid");
   s = await status(o);
-  assert.deepEqual(s.body, { status: "paid", amount_cents: 348, currency: "usd", packs: ["reacciones", "amor"] });
+  assert.deepEqual(s.body, { status: "paid", amount_cents: 348, currency: "usd", packs: ["reacciones", "animo"] });
 
   const refund = { id: "evt_r", type: "charge.refunded", data: { object: { id: "ch_1", object: "charge", amount: 348, amount_refunded: 348, refunded: true, payment_intent: "pi_test_1" } } };
   assert.equal((await (await hook(refund)).json()).outcome, "refunded");
@@ -344,7 +344,7 @@ test("webhook: solo POST y sin CORS", async () => {
 
 /* ---------- de punta a punta ---------- */
 test("recorrido completo: comprar → pagar en Stripe → webhook → el comprador ve sus packs desde otro dispositivo", async () => {
-  const { body } = await buy(["frases", "fiesta"]);
+  const { body } = await buy(["drama", "fiesta"]);
   const url = new URL(`${SITE}?pago=${body.order_id}.${body.token}`); // lo que Stripe abre al terminar
   const [orderId, token] = url.searchParams.get("pago").split(".");
   assert.equal((await status({ order_id: orderId, token })).body.status, "pending");
@@ -352,7 +352,7 @@ test("recorrido completo: comprar → pagar en Stripe → webhook → el comprad
   const row = (await pg.query("select provider_session_id as s from public.orders")).rows[0];
   await hook(completed({ order_id: orderId, sessionId: row.s, amount: 199 + 99 }));
   const s = await status({ order_id: orderId, token });
-  assert.deepEqual(s.body, { status: "paid", amount_cents: 298, currency: "usd", packs: ["frases", "fiesta"] });
+  assert.deepEqual(s.body, { status: "paid", amount_cents: 298, currency: "usd", packs: ["drama", "fiesta"] });
 });
 
 /* ---------- configuración y base REST ---------- */
@@ -372,12 +372,12 @@ test("order-status solo necesita la base; el webhook, además, el secreto de fir
   const status = await app.orderStatus(post({ order_id: "00000000-0000-4000-8000-000000000000", token: "x".repeat(43) }, { path: "order-status" }));
   assert.equal(status.status, 404);
   assert.equal((await app.webhook(new Request("https://x/w", { method: "POST", body: "{}" }))).status, 503);
-  assert.equal((await app.createCheckout(post({ email: "a@b.co", packs: ["amor"] }))).status, 503);
+  assert.equal((await app.createCheckout(post({ email: "a@b.co", packs: ["animo"] }))).status, 503);
 });
 
 test("un proveedor distinto de stripe no tiene adaptador: not_configured, no un pago simulado", async () => {
   const app = createApp({ SITE_URL: SITE, SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "s", STRIPE_SECRET_KEY: SK, PAYMENT_PROVIDER: "mercadopago" }, { log: quiet });
-  assert.equal((await app.createCheckout(post({ email: "a@b.co", packs: ["amor"] }))).status, 503);
+  assert.equal((await app.createCheckout(post({ email: "a@b.co", packs: ["animo"] }))).status, 503);
 });
 
 test("la clave de servicio sale de SUPABASE_SECRET_KEYS (nueva) y, si no, de SUPABASE_SERVICE_ROLE_KEY (heredada)", () => {

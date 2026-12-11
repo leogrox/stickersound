@@ -143,8 +143,8 @@ que `metadata` pasa de la sesión al pedido y que `net_amount` es el precio fija
 
 ## Límites (sin adornos)
 
-- **El contenido de los packs no está protegido.** Los stickers se generan en el navegador a partir del catálogo, que es código público del sitio: quien sepa
-  leerlo puede generarlos sin pagar. La pasarela controla el flujo de compra y la pantalla de entrega, no es DRM. Para vender packs de verdad hay que alojarlos
+- **El contenido de los packs no está protegido.** Los archivos de los stickers están en `media/clips/`, públicos en el sitio: quien sepa
+  la ruta puede descargarlos sin pagar. La pasarela controla el flujo de compra y la pantalla de entrega, no es DRM. Para vender packs de verdad hay que alojarlos
   en Storage privado y entregarlos con URLs firmadas tras comprobar el pago (no implementado).
 - Un proveedor a la vez y una sola moneda (USD). Otro (PayPal, Mercado Pago, Wompi…) se añade escribiendo otro adaptador como `polar.mjs`
   (`{ name, createCheckout, parseWebhook }`) sin tocar la base ni los manejadores; un `PAYMENT_PROVIDER` desconocido deja las funciones en 503.

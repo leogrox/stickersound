@@ -1,62 +1,53 @@
-/* Catálogo de demostración: packs y perfiles de ejemplo hechos con el propio motor (emoji + sonido sintetizado). */
+/* Catálogo de demostración: packs y perfiles de ejemplo con clips de video reales (ver la nota sobre PACKS). */
 
 const CREATORS = [
   { id: "estudio", name: "Estudio StickerSound", handle: "@estudio", emoji: "🎛️", color: "#8a3ffc",
-    bio: "Packs de reacciones y humor para el grupo de WhatsApp, con sonidos sintetizados sin derechos de autor." },
+    bio: "Packs de reacciones y humor para el grupo de WhatsApp, cada sticker con su sonido." },
   { id: "gatolab", name: "Gato Lab", handle: "@gatolab", emoji: "😼", color: "#007d79",
-    bio: "Animales con mucha actitud: cada sticker lleva un sonido pensado para hacer reír." },
+    bio: "Pulgares arriba y buena vibra: stickers para animar al grupo." },
   { id: "fiestera", name: "Fiestera", handle: "@fiestera", emoji: "🥳", color: "#d02670",
-    bio: "Cumpleaños, fútbol, buenos días y todo lo que se comenta en el chat familiar." },
+    bio: "Drama, fiesta y todo lo que se comenta en el chat de los panas." },
 ];
 const creatorById = (id) => CREATORS.find((c) => c.id === id);
 
-const PACK_CATS = ["Reacciones", "Animales", "Frases", "Emoticones", "Trabajo", "Amor", "Deportes"];
-const BG = { // tonos planos de la paleta (nivel 20)
+const PACK_CATS = ["Reacciones", "Drama", "Ánimo", "Trabajo", "Fiesta"];
+const BG = { // color de cada pack: se usa como halo detrás de sus stickers
   violeta: "#e8daff", verde: "#a7f0ba", azul: "#d0e2ff", amarillo: "#fcf4d6", rosa: "#ffd6e8", naranja: "#ffd9be", gris: "#e0e0e0",
 };
+/* Clips de demostración: videos gratuitos de Mixkit (Stock Video Free License) recortados en cuadrado, con efectos
+   de sonido de Mixkit (Sound Effects Free License). Los archivos se generan con tools/build_clips.py en media/clips/.
+   Son para mostrar la tienda en construcción: hay que reemplazarlos por contenido propio antes de vender. */
 const PACKS = [
   { id: "reacciones", name: "Reacciones épicas", cat: "Reacciones", creator: "estudio", price: 1.99, bg: BG.violeta, nuevo: false,
-    desc: "Las reacciones que más se usan en los chats, cada una con su efecto de sonido.", stickers: [
-    ["😂", "JAJAJA", "risa"], ["😱", "¡NOOO!", "baja"], ["🤯", "MIND BLOW", "boing"], ["👏", "BRAVO", "aplausos"], ["🙄", "AJÁ…", "error"], ["😎", "OBVIO", "ding"]] },
-  { id: "animales", name: "Animales divertidos", cat: "Animales", creator: "gatolab", price: 2.49, bg: BG.verde, nuevo: true,
-    desc: "Mascotas y bichos con mala idea. Sonidos cortos que funcionan como remate de chiste.", stickers: [
-    ["😼", "TRAMA", "suspenso"], ["🐵", "¡UH UH!", "boing"], ["🦆", "¡CUAC!", "ding"], ["🐮", "MUUU", "baja"], ["🐸", "ASÍ NOMÁS", "sube"], ["🐶", "¡GUAU!", "tambor"]] },
-  { id: "frases", name: "Frases del día", cat: "Frases", creator: "fiestera", price: 1.99, bg: BG.azul, nuevo: true,
-    desc: "Saludos y frases listas para mandar en la mañana, con un toque sonoro.", stickers: [
-    ["☀️", "¡BUEN DÍA!", "ding"], ["💪", "¡VAMOS!", "fanfarria"], ["🤷", "¿QUÉ LO QUÉ?", "boing"], ["✌️", "TRANQUILO", "sube"], ["🌙", "BUENAS NOCHES", "suspenso"], ["🙏", "GRACIAS", "ding"]] },
-  { id: "emoticones", name: "Emoticones express", cat: "Emoticones", creator: "estudio", price: 1.99, bg: BG.amarillo, nuevo: false,
-    desc: "Caras para cada estado de ánimo, de la risa al enojo.", stickers: [
-    ["😎", "COOL", "ding"], ["😂", "JAJA", "risa"], ["😮", "WOW", "sube"], ["😍", "AMO ESTO", "boing"], ["😡", "¡YA BASTA!", "tambor"], ["😢", "SNIF", "baja"]] },
-  { id: "oficina", name: "Vida de oficina", cat: "Trabajo", creator: "estudio", price: 2.49, bg: BG.gris, nuevo: false,
-    desc: "Café, reuniones y viernes: el día a día del trabajo en el chat del equipo.", stickers: [
-    ["☕", "PRIMERO CAFÉ", "sube"], ["📅", "¿REUNIÓN?", "suspenso"], ["✅", "LISTO", "ding"], ["🔥", "URGENTE", "tambor"], ["😴", "VIERNES YA", "baja"], ["💸", "QUINCENA", "fanfarria"]] },
-  { id: "amor", name: "Amor y cariño", cat: "Amor", creator: "fiestera", price: 1.49, bg: BG.rosa, nuevo: false,
-    desc: "Para decir te quiero sin escribir nada.", stickers: [
-    ["❤️", "TE QUIERO", "ding"], ["😘", "MUAK", "boing"], ["🥺", "¿ME EXTRAÑAS?", "suspenso"], ["🌹", "PARA TI", "fanfarria"], ["🤗", "ABRAZO", "sube"], ["💌", "BUENOS DÍAS", "ding"]] },
-  { id: "futbol", name: "Fútbol en el grupo", cat: "Deportes", creator: "fiestera", price: 1.99, bg: BG.verde, nuevo: false,
-    desc: "Goles, atajadas y sufrimiento, con los sonidos del estadio.", stickers: [
-    ["⚽", "¡GOOOL!", "fanfarria"], ["🧤", "¡QUÉ ATAJADA!", "aplausos"], ["🟥", "¡ROJA!", "error"], ["😭", "PERDIMOS", "baja"], ["🏆", "CAMPEONES", "fanfarria"], ["📺", "¿LO VISTE?", "suspenso"]] },
-  { id: "fiesta", name: "Modo fiesta", cat: "Emoticones", creator: "fiestera", price: 0.99, bg: BG.naranja, nuevo: true,
-    desc: "Cumpleaños y reuniones: música, aplausos y pizza.", stickers: [
-    ["🎉", "¡FIESTA!", "fanfarria"], ["💃", "A BAILAR", "tambor"], ["🍕", "¿PIZZA?", "boing"], ["🥳", "CUMPLE", "aplausos"]] },
-  { id: "gimnasio", name: "Gimnasio y ánimo", cat: "Deportes", creator: "gatolab", price: 1.49, bg: BG.violeta, nuevo: true,
-    desc: "Motivación para el grupo del gym y para los que dicen que empiezan el lunes.", stickers: [
-    ["💪", "¡FUERZA!", "tambor"], ["🏋️", "UNA MÁS", "sube"], ["🥵", "NO PUEDO", "baja"], ["🥗", "DIETA YA", "error"], ["🏃", "A CORRER", "boing"]] },
-].map((p) => ({ ...p, stickers: p.stickers.map(([emoji, text, sound], i) => ({ id: `${p.id}-${i}`, emoji, text, sound })) }));
+    desc: "Las caras que más se mandan en el chat: risa, sorpresa y «¿lo viste?», cada una con su sonido.", stickers: [["😂", "JAJAJA"], ["😱", "¡NO PUEDE SER!"], ["😮", "¡WOW!"], ["🤨", "¿EN SERIO?"], ["👀", "¿LO VISTE?"], ["🤣", "ME MUERO DE RISA"]] },
+  { id: "drama", name: "Drama total", cat: "Drama", creator: "fiestera", price: 1.99, bg: BG.rosa, nuevo: true,
+    desc: "Llanto, vergüenza y miedo exagerados para cuando el chat se pone intenso.", stickers: [["😭", "¡NOOO!"], ["😢", "SUFRIENDO"], ["🤦", "QUÉ VERGÜENZA"], ["😨", "¡QUÉ MIEDO!"], ["👻", "¿OÍSTE ESO?"], ["📱", "ME DEJARON EN VISTO"]] },
+  { id: "animo", name: "Dale, tú puedes", cat: "Ánimo", creator: "gatolab", price: 1.49, bg: BG.verde, nuevo: true,
+    desc: "Pulgares arriba, aprobaciones y «dímelo» para animar al grupo.", stickers: [["👍", "DÍMELO"], ["😌", "TRANQUILO"], ["💪", "¡DALE!"], ["🙌", "¡EQUIPO!"], ["✅", "¡APROBADO!"], ["👌", "ME GUSTA"]] },
+  { id: "oficina", name: "Vida de oficina", cat: "Trabajo", creator: "estudio", price: 1.99, bg: BG.azul, nuevo: false,
+    desc: "Sueño, reuniones eternas y estrés: el día a día del grupo del trabajo.", stickers: [["😴", "¿VIERNES YA?"], ["🥱", "ABURRIDOS"], ["🙄", "OTRA REUNIÓN"], ["🤔", "PENSANDO…"], ["😳", "¿QUÉ?"], ["😤", "¡ME ESTRESO!"]] },
+  { id: "fiesta", name: "Modo fiesta", cat: "Fiesta", creator: "fiestera", price: 0.99, bg: BG.naranja, nuevo: true,
+    desc: "Baile, celebración y risas para el cumpleaños y el fin de semana.", stickers: [["💃", "¡A BAILAR!"], ["🕺", "¡MIRA ESTO!"], ["🥳", "¡ESO!"], ["👶", "JIJIJI"]] },
+].map((p) => ({ ...p, stickers: p.stickers.map(([emoji, text], i) => ({ id: `${p.id}-${i}`, emoji, text, clip: `media/clips/${p.id}-${i}` })) }));
 
 const packById = (id) => PACKS.find((p) => p.id === id);
 const allStickers = () => PACKS.flatMap((p) => p.stickers);
 const stickerById = (id) => allStickers().find((s) => s.id === id);
 
-/* Miniaturas pequeñas (192 px) para listados; reutiliza stickerCanvas del motor. */
-const miniCache = new Map();
-function mini(st) {
-  if (!miniCache.has(st.id)) {
-    const c = document.createElement("canvas"); c.width = c.height = 192;
-    c.getContext("2d").drawImage(stickerCanvas(st), 0, 0, 192, 192);
-    miniCache.set(st.id, c.toDataURL("image/png"));
-  }
-  return miniCache.get(st.id);
+/* Archivos de cada sticker (media/clips/<id>.*): miniatura, sticker animado, video con sonido y audio. */
+const mini = (st) => st.clip + ".jpg";
+const clipUrl = (st, ext) => st.clip + "." + ext;
+const CLIP_TYPES = { webp: "image/webp", mp4: "video/mp4", m4a: "audio/mp4" };
+async function clipFile(st, ext) {
+  const r = await fetch(clipUrl(st, ext));
+  if (!r.ok) throw new Error("No se pudo descargar " + st.id + "." + ext);
+  return new File([await r.blob()], st.id + "." + ext, { type: CLIP_TYPES[ext] });
+}
+let clipAudio = null;
+function playClip(st) {
+  if (clipAudio) clipAudio.pause();
+  clipAudio = new Audio(clipUrl(st, "m4a"));
+  clipAudio.play().catch(() => toast("No se pudo reproducir el sonido"));
 }
 
 /* Búsqueda real sobre el catálogo: nombre, categoría, creador, descripción y texto de cada sticker. */

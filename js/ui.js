@@ -88,7 +88,7 @@ function packCard(p) {
     </div></article>`;
 }
 function stickerTile(s, extra = "") {
-  return `<div class="st-tile"><button type="button" class="st-img" data-play="${s.id}" aria-label="Escuchar ${esc(s.text)}"><img alt="${esc(s.text)}" src="${thumb(s)}"><span class="snd">${icon("audio", 14)}</span></button>${extra}</div>`;
+  return `<div class="st-tile"><button type="button" class="st-img" data-play="${s.id}" aria-label="Escuchar ${esc(s.text)}"><img alt="${esc(s.text)}" loading="lazy" src="${clipUrl(s, "webp")}"><span class="snd">${icon("audio", 14)}</span></button>${extra}</div>`;
 }
 function chips(list, active, attr) {
   return `<div class="chips" role="group" aria-label="Categorías">${list.map((c) => `<button type="button" class="chip ${c === active ? "on" : ""}" data-${attr}="${esc(c)}" aria-pressed="${c === active}">${esc(c)}</button>`).join("")}</div>`;

@@ -51,9 +51,9 @@ async function newPage(browser, opts = {}) {
     p.on("request", (r) => { const u = r.url(); if (!u.startsWith(URL) && !/^(data|blob):/.test(u)) external.push(u); });
     await p.goto(URL);
     ok("inicio muestra las dos acciones principales", (await p.locator('.hero .cta a:has-text("Crear sticker"), .hero .cta a:has-text("Explorar packs")').count()) === 2);
-    ok("ilustración del editor dibujada con el motor", (await canvasHasInk(p, "#hcB")) && (await canvasHasInk(p, "#hcW")));
+    ok("ilustración del editor con un sticker real y su onda", (await p.$eval("#hcB", (i) => i.decode().then(() => i.naturalWidth === 512, () => false))) && (await canvasHasInk(p, "#hcW")));
     ok("4 packs destacados", (await p.locator(".hero ~ .sec .pack-card").count()) === 4);
-    await p.click('[data-hcat="Animales"]');
+    await p.click('[data-hcat="Drama"]');
     ok("filtro de inicio por categoría", (await p.locator(".pack-card").count()) === 1);
     await shot(p, `${OUT}/desktop-inicio.png`);
     ok("sin desbordamiento horizontal", await noOverflow(p));
@@ -69,15 +69,15 @@ async function newPage(browser, opts = {}) {
 
     await p.goto(URL + "#explorar");
     const total = await p.locator(".pack-card").count();
-    ok("explorar lista todo el catálogo", total === 9, `(${total})`);
-    await p.fill("#q", "gol"); await p.waitForTimeout(400);
-    ok("búsqueda real encuentra el pack de fútbol por el texto de un sticker", (await p.locator(".pack-card").count()) === 1 && (await p.textContent(".pc-name")).includes("Fútbol"));
-    await p.fill("#q", "gato"); await p.waitForTimeout(400);
-    ok("búsqueda por creador (Gato Lab)", (await p.locator(".pack-card").count()) >= 2);
+    ok("explorar lista todo el catálogo", total === 5, `(${total})`);
+    await p.fill("#q", "verguenza"); await p.waitForTimeout(400);
+    ok("búsqueda real (sin tildes) encuentra el pack por el texto de un sticker", (await p.locator(".pack-card").count()) === 1 && (await p.textContent(".pc-name")).includes("Drama"));
+    await p.fill("#q", "fiestera"); await p.waitForTimeout(400);
+    ok("búsqueda por creador (Fiestera)", (await p.locator(".pack-card").count()) === 2);
     await p.fill("#q", "zzzz"); await p.waitForTimeout(400);
     ok("búsqueda sin resultados muestra estado vacío", (await p.locator(".empty").count()) === 1);
     await p.fill("#q", ""); await p.waitForTimeout(400);
-    await p.click('[data-cat="Deportes"]'); ok("filtro Deportes", (await p.locator(".pack-card").count()) === 2);
+    await p.click('[data-cat="Trabajo"]'); ok("filtro Trabajo", (await p.locator(".pack-card").count()) === 1);
     await p.click('[data-cat="Todos"]'); await p.selectOption("#sort", "precio_asc");
     const prices = await p.$$eval(".pack-card .price", (els) => els.map((e) => parseFloat(e.textContent.replace(/[^\d,.]/g, "").replace(",", "."))));
     ok("orden por precio ascendente", prices.every((v, i) => i === 0 || prices[i - 1] <= v), prices.join(" ≤ "));
@@ -102,7 +102,7 @@ async function newPage(browser, opts = {}) {
     await p.click('[data-wav]'); await p.click('[data-webp]'); await p.click('[data-vid]');
     await p.waitForFunction(() => (window.__shared || []).length >= 3, null, { timeout: 30000 });
     const shared = await p.evaluate(() => window.__shared.map((f) => `${f.type}`));
-    ok("entrega envía WAV, WebP y video por separado", shared.join(",") === "audio/wav,image/webp,video/mp4", shared.join(","));
+    ok("entrega envía audio, WebP y video por separado", shared.join(",") === "audio/mp4,image/webp,video/mp4", shared.join(","));
     await shot(p, `${OUT}/desktop-entrega.png`);
     await p.goto(URL + "#creadores"); ok("página Para creadores", (await p.locator(".creator-card").count()) === 3);
     await shot(p, `${OUT}/desktop-creadores.png`);
@@ -659,10 +659,10 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     ok("al terminar avisa y recuerda que el pack no lleva sonido", /en tu WhatsApp/.test(okMsg) && /no llevan sonido/.test(okMsg), okMsg);
     ok("llamó a la app en orden: begin → archivos → commit → add", await p.evaluate(() => { const c = window.__native.calls.filter((x) => x !== "info"); return c[0] === "packBegin" && c.slice(1, 8).every((x) => x === "packFile") && c[8] === "packCommit" && c[9] === "packAdd" && c.length === 10; }));
     let packRes = await verifyPack(p, "ss-reacciones");
-    ok("el pack «reacciones» cumple las reglas de WhatsApp (6 stickers 512×512 < 100 KB, icono 96×96)", packRes.ok, packRes.out);
+    ok("el pack «reacciones» cumple las reglas de WhatsApp (6 stickers animados 512×512 < 500 KB, icono 96×96)", packRes.ok, packRes.out);
     ok("datos del pack: identificador, nombre, editor, emojis y texto de cada sticker",
-      packRes.got.meta.name === "Reacciones épicas" && packRes.got.meta.publisher === "Estudio StickerSound" && packRes.got.meta.animated === false &&
-      packRes.got.meta.stickers.map((s) => s.emojis.join("")).join(" ") === "😂 😱 🤯 👏 🙄 😎" && packRes.got.meta.stickers[0].alt === "JAJAJA" &&
+      packRes.got.meta.name === "Reacciones épicas" && packRes.got.meta.publisher === "Estudio StickerSound" && packRes.got.meta.animated === true &&
+      packRes.got.meta.stickers.map((s) => s.emojis.join("")).join(" ") === "😂 😱 😮 🤨 👀 🤣" && packRes.got.meta.stickers[0].alt === "JAJAJA" &&
       packRes.got.meta.stickers.map((s) => s.file).join(",") === "s01.webp,s02.webp,s03.webp,s04.webp,s05.webp,s06.webp" && packRes.got.meta.tray === "tray.png");
     ok("sin sitio https (prueba en http) no manda web del editor", packRes.got.meta.website === "");
     // Mismo flujo con el pack de 4 stickers
@@ -676,8 +676,8 @@ print(im.size[0], im.size[1], n, d)"`).toString().trim().split(" ").map(Number);
     await p.click('[data-wav="reacciones-0"]'); await p.waitForFunction(() => window.__native.shared.length === 2);
     await p.click('[data-allwebp="reacciones"]'); await p.waitForFunction(() => window.__native.shared.length === 3);
     const sh = await p.evaluate(() => ({ n: window.__native.shared.map((s) => s.files.map((f) => f.name + "|" + f.mime)), head: window.__native.shared.map((s) => atob(s.files[0].b64.slice(0, 16)).slice(0, 4) + atob(s.files[0].b64.slice(0, 16)).slice(8, 12)), webShare: (window.__shared || []).length, text: window.__native.shared[2].text }));
-    ok("«Sticker» y «Audio» se comparten por la app con su tipo", sh.n[0].join() === "reacciones-0.webp|image/webp" && sh.n[1].join() === "reacciones-0.wav|audio/wav", JSON.stringify(sh.n.slice(0, 2)));
-    ok("los archivos llegan íntegros (WebP y WAV)", sh.head[0] === "RIFFWEBP" && sh.head[1] === "RIFFWAVE", sh.head.join(","));
+    ok("«Sticker» y «Audio» se comparten por la app con su tipo", sh.n[0].join() === "reacciones-0.webp|image/webp" && sh.n[1].join() === "reacciones-0.m4a|audio/mp4", JSON.stringify(sh.n.slice(0, 2)));
+    ok("los archivos llegan íntegros (WebP y M4A)", sh.head[0] === "RIFFWEBP" && sh.head[1].slice(4) === "M4A ", sh.head.join(","));
     ok("«Enviar todo el pack» manda los 6 archivos juntos con el nombre del pack", sh.n[2].length === 6 && sh.text === "Reacciones épicas", sh.n[2].length + " " + sh.text);
     ok("dentro de la app no se usa Web Share del navegador", sh.webShare === 0);
     await p.evaluate(() => downloadFile(new File([new Uint8Array([82, 73, 70, 70])], "prueba.wav", { type: "audio/wav" })));

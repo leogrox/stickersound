@@ -90,7 +90,7 @@ test("firma: coincide con la librería oficial Standard Webhooks, en ambos secre
 /* ---------- eventos ---------- */
 const order = (over = {}) => ({
   id: "po_1", status: "paid", paid: true, subtotal_amount: 348, discount_amount: 0, net_amount: 348, tax_amount: 52, total_amount: 400,
-  currency: "usd", checkout_id: "chk_1", metadata: { order_id: "ord-1", packs: "reacciones,amor" }, billing_reason: "purchase",
+  currency: "usd", checkout_id: "chk_1", metadata: { order_id: "ord-1", packs: "reacciones,animo" }, billing_reason: "purchase",
   customer: { email: "ana@correo.com" }, ...over,
 });
 const ev = (type, data, extra = {}) => ({ type, timestamp: "2026-12-11T12:00:00Z", api_version: "2026-10", data, ...extra });
@@ -131,7 +131,7 @@ test("eventos: solo un reembolso total retira el acceso; el parcial y los demás
 
 /* ---------- crear la sesión de pago ---------- */
 const args = (over = {}) => ({
-  order: { id: "11111111-1111-4111-8111-111111111111", amount_cents: 348, currency: "usd", items: [{ id: "reacciones" }, { id: "amor" }] },
+  order: { id: "11111111-1111-4111-8111-111111111111", amount_cents: 348, currency: "usd", items: [{ id: "reacciones" }, { id: "animo" }] },
   email: "ana@correo.com", successUrl: `${SITE}?pago=x.y`, cancelUrl: `${SITE}?pago=cancelado`, ...over,
 });
 const provider = (fetchImpl, over = {}) => polarProvider({ accessToken: TOKEN, webhookSecret: SECRET, productId: PRODUCT, server: "sandbox", fetchImpl, now: () => NOW * 1000, ...over });
@@ -154,7 +154,7 @@ test("createCheckout: un solo producto con precio fijo de esta sesión, pedido e
     customer_email: "ana@correo.com",
     success_url: `${SITE}?pago=x.y`,
     allow_discount_codes: false,
-    metadata: { order_id: "11111111-1111-4111-8111-111111111111", packs: "reacciones,amor" },
+    metadata: { order_id: "11111111-1111-4111-8111-111111111111", packs: "reacciones,animo" },
   });
 });
 
@@ -293,7 +293,7 @@ async function bought(packs) {
 }
 
 test("recorrido completo: crear pago → Polar → aviso order.paid firmado → el comprador ve sus packs", async () => {
-  const { res, body } = await buy(["frases", "fiesta"]);
+  const { res, body } = await buy(["drama", "fiesta"]);
   assert.equal(res.status, 200);
   assert.equal(body.checkout_url, CHECKOUT_URL);
   assert.match(body.token, /^[A-Za-z0-9_-]{43}$/);
@@ -309,12 +309,12 @@ test("recorrido completo: crear pago → Polar → aviso order.paid firmado → 
   const o = { ...body, sessionId: r.provider_session_id, amount: 298 };
   const done = await hook(paidEvent(o, { tax_amount: 45, total_amount: 343 }));
   assert.deepEqual([done.status, (await done.json()).outcome], [200, "paid"]);
-  assert.deepEqual(await status(body), { status: "paid", amount_cents: 298, currency: "usd", packs: ["frases", "fiesta"] });
+  assert.deepEqual(await status(body), { status: "paid", amount_cents: 298, currency: "usd", packs: ["drama", "fiesta"] });
   assert.equal((await row(body.order_id)).provider_payment_id.startsWith("po_"), true);
 });
 
 test("aviso: mismo webhook-id repetido no cambia nada; otro aviso del mismo pedido es already_paid", async () => {
-  const o = await bought(["amor"]);
+  const o = await bought(["animo"]);
   const e = paidEvent(o);
   const first = await (await hook(e, { id: "msg_fijo" })).json();
   const again = await (await hook(e, { id: "msg_fijo" })).json();
@@ -371,7 +371,7 @@ test("aviso: reembolso total retira el acceso; parcial no; y un pago de otro ori
 });
 
 test("aviso: si la sesión no llegó a guardarse, el pedido se enlaza con el id que Polar devuelve en metadata", async () => {
-  const o = await bought(["amor"]);
+  const o = await bought(["animo"]);
   await pg.query("update public.orders set provider_session_id = null where id = $1", [o.order_id]);
   const res = await (await hook(paidEvent(o))).json();
   assert.equal(res.outcome, "paid");
@@ -393,7 +393,7 @@ test("si Polar rechaza la creación del pago: 502 provider_error, el pedido qued
 test("configuración: cada función dice 503 not_configured si falta algo de Polar, y order-status no necesita proveedor", async () => {
   const noProvider = (env) => makeApp(env);
   const without = (...keys) => Object.fromEntries(Object.entries(ENV).filter(([k]) => !keys.includes(k)));
-  const hit = async (a, fn) => (await a[fn](fn === "orderStatus" ? post({ order_id: "00000000-0000-4000-8000-000000000000", token: "x".repeat(43) }, "order-status") : fn === "webhook" ? new Request(`${SUPA}/w`, { method: "POST", body: "{}" }) : post({ email: "a@b.co", packs: ["amor"] }))).status;
+  const hit = async (a, fn) => (await a[fn](fn === "orderStatus" ? post({ order_id: "00000000-0000-4000-8000-000000000000", token: "x".repeat(43) }, "order-status") : fn === "webhook" ? new Request(`${SUPA}/w`, { method: "POST", body: "{}" }) : post({ email: "a@b.co", packs: ["animo"] }))).status;
 
   for (const key of ["POLAR_ACCESS_TOKEN", "POLAR_PRODUCT_ID", "POLAR_SERVER"]) {
     const a = noProvider(without(key));

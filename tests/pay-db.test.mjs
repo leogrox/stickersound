@@ -29,19 +29,19 @@ const code = (re) => ({ message: re });
 
 /* ---------- create_order ---------- */
 test("el servidor fija el precio con el catálogo y guarda una copia de cada línea", async () => {
-  const o = await order(["reacciones", "amor"]);
+  const o = await order(["reacciones", "animo"]);
   assert.equal(o.amount_cents, 199 + 149);
   assert.equal(o.currency, "usd");
   assert.deepEqual(o.items, [
     { id: "reacciones", name: "Reacciones épicas", price_cents: 199 },
-    { id: "amor", name: "Amor y cariño", price_cents: 149 },
+    { id: "animo", name: "Dale, tú puedes", price_cents: 149 },
   ]);
   assert.equal((await row(o.id)).status, "pending");
 });
 
 test("un pack repetido se cobra una sola vez y se conserva el orden de la primera aparición", async () => {
-  const o = await order(["amor", "amor", "reacciones"]);
-  assert.deepEqual(o.items.map((i) => i.id), ["amor", "reacciones"]);
+  const o = await order(["animo", "animo", "reacciones"]);
+  assert.deepEqual(o.items.map((i) => i.id), ["animo", "reacciones"]);
   assert.equal(o.amount_cents, 348);
 });
 
@@ -56,19 +56,19 @@ test("un pack que no existe o está desactivado rechaza todo el pedido", async (
 test("lista vacía, nula o de más de 20 packs: invalid_items", async () => {
   await assert.rejects(order([]), code("invalid_items"));
   await assert.rejects(order(null), code("invalid_items"));
-  await assert.rejects(order(Array(21).fill("amor")), code("invalid_items"));
+  await assert.rejects(order(Array(21).fill("animo")), code("invalid_items"));
 });
 
 test("el correo se valida y se guarda en minúsculas sin espacios", async () => {
-  for (const bad of ["", "nope", "a@b", "a b@c.de", null]) await assert.rejects(order(["amor"], bad), code("invalid_email"), String(bad));
-  const o = await order(["amor"], "  Ana@Correo.COM ");
+  for (const bad of ["", "nope", "a@b", "a b@c.de", null]) await assert.rejects(order(["animo"], bad), code("invalid_email"), String(bad));
+  const o = await order(["animo"], "  Ana@Correo.COM ");
   assert.equal((await row(o.id)).email, "ana@correo.com");
 });
 
 test("máximo 5 pedidos pendientes por correo y hora; otro correo, un pedido pagado o uno viejo no cuentan", async () => {
   for (let i = 0; i < 5; i++) await order();
   await assert.rejects(order(), code("too_many_pending"));
-  await order(["amor"], "otra@correo.com");
+  await order(["animo"], "otra@correo.com");
 
   const first = (await pg.query("select id from public.orders where email = 'ana@correo.com' limit 1")).rows[0].id;
   await pg.query("update public.orders set status = 'paid' where id = $1", [first]);
@@ -105,7 +105,7 @@ test("get_order devuelve el pedido con el hash del token, o null si no existe", 
 
 /* ---------- apply_payment_event ---------- */
 test("un pago correcto pasa el pedido a pagado y guarda el pago", async () => {
-  const o = await withSession(["reacciones", "amor"]);
+  const o = await withSession(["reacciones", "animo"]);
   assert.equal(await event(o), "paid");
   const r = await row(o.id);
   assert.equal(r.status, "paid");
@@ -217,7 +217,7 @@ test("anon y authenticated no leen ni escriben las tablas ni llaman a las funcio
     "insert into public.catalog_packs (id, name, price_cents) values ('x', 'x', 100)",
     "update public.orders set status = 'paid'", "delete from public.orders",
     `select public.get_order('${o.id}')`,
-    `select public.create_order('a@b.co', array['amor'], '${HASH}', 'stripe', 'usd')`,
+    `select public.create_order('a@b.co', array['animo'], '${HASH}', 'stripe', 'usd')`,
     `select public.set_order_session('${o.id}', 'cs')`, `select public.fail_order('${o.id}')`,
     "select public.apply_payment_event('stripe', 'e', 't', 'paid', null, 's', null, 1, 'usd')",
   ];

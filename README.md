@@ -11,6 +11,8 @@ js/core.js          utilidades
 js/engine.js        MOTOR (no modificar): sonidos, dibujo, grabación, clip→WebP/MP4, empaquetador de WebP animado
 js/share.js         envío a WhatsApp (Web Share) y descarga
 js/catalog.js       catálogo y creadores de ejemplo + búsqueda
+media/clips/        stickers de demostración (WebP animado, video, audio); créditos en CREDITOS.md
+tools/              build_clips.py: genera media/clips/ desde clips gratuitos de Mixkit
 js/ui.js            iconos, cabecera, navegación móvil, tarjetas
 js/library.js       herramienta «Biblioteca»: búsqueda y descarga de clips libres de Wikimedia Commons (sin servidor ni claves)
 js/capture.js       herramienta «Capturar»: YouTube incrustado + grabación de pestaña (no toca el motor)
@@ -49,7 +51,7 @@ Las pruebas automáticas simulan el reproductor y la captura (`tests/capture-stu
 
 ## Pagos (Polar o Stripe + Supabase)
 
-**Estado: construida y probada con proveedores simulados; todavía sin desplegar ni probada contra Polar o Stripe reales.** Mientras `payApi` esté vacío en `js/config.js` la tienda es de demostración (no cobra nada) y lo dice en pantalla. Con `payApi` configurado, el carrito lleva a la página de pago del proveedor (Polar o Stripe, según `PAYMENT_PROVIDER`), vuelve a la web, y la entrega solo se abre cuando el servidor confirma el pago (webhook firmado, importe y moneda comprobados). Los precios los fija el servidor, el navegador nunca toca la base de datos, y la «llave» del pedido es un enlace con un token de 256 bits que se guarda solo como hash. **Stripe no abre cuentas a negocios en República Dominicana** (comprobado en su lista de países): desde allí el camino documentado es Polar; las comisiones, la revisión de Polar y la comparación están en `supabase/README.md`. Cómo ponerla en marcha, qué se probó y qué no, y los límites (**el contenido de los packs no está protegido**: se genera en el navegador desde un catálogo público; falta alojarlo en privado con URLs firmadas): `supabase/README.md`.
+**Estado: construida y probada con proveedores simulados; todavía sin desplegar ni probada contra Polar o Stripe reales.** Mientras `payApi` esté vacío en `js/config.js` la tienda es de demostración (no cobra nada) y lo dice en pantalla. Con `payApi` configurado, el carrito lleva a la página de pago del proveedor (Polar o Stripe, según `PAYMENT_PROVIDER`), vuelve a la web, y la entrega solo se abre cuando el servidor confirma el pago (webhook firmado, importe y moneda comprobados). Los precios los fija el servidor, el navegador nunca toca la base de datos, y la «llave» del pedido es un enlace con un token de 256 bits que se guarda solo como hash. **Stripe no abre cuentas a negocios en República Dominicana** (comprobado en su lista de países): desde allí el camino documentado es Polar; las comisiones, la revisión de Polar y la comparación están en `supabase/README.md`. Cómo ponerla en marcha, qué se probó y qué no, y los límites (**el contenido de los packs no está protegido**: los archivos están en `media/clips/`, públicos; falta alojarlos en privado con URLs firmadas): `supabase/README.md`.
 
 ## App de Android: añadir packs a WhatsApp como las apps nativas
 
@@ -81,5 +83,5 @@ Para otra dirección de la web: `-PstartUrl=https://…/` (por defecto, la de Gi
 
 Pruebas (sin teléfono): las de Java (Robolectric) cubren el lector de WebP/PNG, las reglas del pack, el proveedor con las columnas y rutas del contrato oficial, el puente (validación, confianza en la página, límites, flujo de añadir/compartir con WhatsApp simulado), la configuración del WebView y que los métodos expuestos coincidan exactamente con `bridge-api.json`; la web se prueba contra `tests/native-stub.js`, que implementa ese mismo contrato (`node tests/e2e.js`). Prueba cruzada: `PACK_OUT=<carpeta> node tests/e2e.js` deja los packs que arma la web con el motor y `./gradlew :app:testDebugUnitTest -Dpack.dir=<carpeta>` comprueba que la app los acepta y los sirve byte a byte como los leería WhatsApp.
 
-Estado: el Studio y las exportaciones son reales. Catálogo, perfiles de creador y pago son de demostración (sin cuentas ni cobros).
+Estado: el Studio y las exportaciones son reales. Catálogo, perfiles de creador y pago son de demostración (sin cuentas ni cobros). Los packs del catálogo usan clips y sonidos gratuitos de Mixkit, recortados como stickers de WhatsApp (`tools/build_clips.py`, créditos en `media/clips/CREDITOS.md`): sirven para mostrar la tienda en construcción, pero **hay que reemplazarlos por contenido propio antes de vender**, porque las condiciones de Mixkit no permiten vender sus archivos solo recortados.
 Animación y audio se exportan por separado: no hay compatibilidad comprobada con sonido dentro del sticker en WhatsApp.

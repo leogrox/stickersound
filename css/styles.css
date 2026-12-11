@@ -175,7 +175,7 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 .mock-gen { align-self: stretch; display: flex; align-items: center; padding: 0 16px; background: var(--accent); color: #fff; font-size: 14px; }
 .mock-body { display: grid; grid-template-columns: 56px 1fr 168px; gap: 1px; background: var(--s2); }
 .mock-tools { display: flex; flex-direction: column; background: var(--s0); } .mock-tools span { display: grid; place-items: center; height: 48px; color: var(--g40); } .mock-tools .on { background: var(--accent); color: #fff; }
-.mock-mid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--s2); } .mock-pane { background: var(--s1); display: grid; place-items: center; overflow: hidden; } .mock-pane canvas { width: 100%; display: block; }
+.mock-mid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--s2); } .mock-pane { background: var(--s1); display: grid; place-items: center; overflow: hidden; } .mock-pane canvas, .mock-pane video, .mock-pane img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
 .mock-opts { background: var(--s1); padding: 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; } .mock-opts b { font-size: 12px; font-weight: 600; } .mock-opts span { color: var(--g40); margin-top: 8px; } .mock-opts i { font-style: normal; background: var(--s2); border-bottom: 1px solid var(--g50); padding: 8px; }
 .mock-tl { background: var(--s1); margin-top: 1px; padding: 8px; border-top: 2px solid var(--p50); } .mock-tl canvas { width: 100%; height: 40px; display: block; } .mock-tl canvas + canvas { height: 36px; margin-top: 4px; }
 .checker { background: repeating-conic-gradient(#2e2e2e 0 25%, #232323 0 50%) 0 0 / 16px 16px; }
@@ -201,7 +201,7 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 .pack-card:hover { background: var(--panel-hover); }
 .pc-cover { position: relative; display: block; text-decoration: none; }
 .cover { background: var(--bgc); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bgc) 42%, transparent), transparent 72%), #120a24; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 24px; aspect-ratio: 4 / 3; align-content: center; justify-items: center; width: 100%; }
-.cover img { width: 100%; max-width: 128px; display: block; }
+.cover img { width: 100%; max-width: 128px; aspect-ratio: 1; object-fit: cover; display: block; }
 .pc-info { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 16px 16px 0; }
 .pc-name { font-size: 20px; line-height: 28px; text-decoration: none; } .pc-name:hover { color: var(--link); }
 .pc-meta { margin-top: 4px; font-size: 12px; line-height: 16px; letter-spacing: .32px; color: var(--text-2); }
@@ -215,8 +215,8 @@ select { appearance: none; padding-right: 40px; background-image: url("data:imag
 .stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .st-tile { background: var(--panel); padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); }
 .st-img { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.st-img img { width: 100%; display: block; }
-.st-img .snd { position: absolute; top: 0; right: 0; width: 28px; height: 28px; display: grid; place-items: center; background: var(--g100); color: #fff; }
+.st-img img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.st-img .snd { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(22, 22, 22, .72); color: #fff; }
 .st-img:hover .snd { background: var(--accent); }
 .cap { font-size: 12px; line-height: 16px; letter-spacing: .32px; font-weight: 600; color: var(--text-2); }
 .tap-hint { display: flex; gap: 8px; align-items: center; margin: 16px 0 0; font-size: 14px; color: var(--text-2); }

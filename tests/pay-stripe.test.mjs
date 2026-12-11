@@ -80,7 +80,7 @@ test("eventos: reembolsos (solo el total quita el acceso) y eventos ajenos", () 
 });
 
 /* ---------- proveedor ---------- */
-const order = { id: "ord-1", currency: "usd", items: [{ id: "amor", name: "Amor y cariño", price_cents: 149 }] };
+const order = { id: "ord-1", currency: "usd", items: [{ id: "animo", name: "Dale, tú puedes", price_cents: 149 }] };
 const args = { order, email: "a@b.co", successUrl: "https://s/?pago=1", cancelUrl: "https://s/?pago=cancelado" };
 const provider = (fetchImpl) => stripeProvider({ secretKey: "sk_test_1", webhookSecret: SECRET, fetchImpl, now: () => NOW * 1000 });
 
@@ -146,7 +146,7 @@ test("librería oficial: la petición de pago se codifica igual que la que envia
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   try {
     const multi = { id: "ord-2", currency: "usd", items: [
-      { id: "reacciones", name: "Reacciones épicas", price_cents: 199 }, { id: "amor", name: "Amor y cariño & más", price_cents: 149 },
+      { id: "reacciones", name: "Reacciones épicas", price_cents: 199 }, { id: "animo", name: "Dale, tú puedes & más", price_cents: 149 },
     ] };
     const stripe = new StripeLib("sk_test_1", { host: "127.0.0.1", port: server.address().port, protocol: "http", maxNetworkRetries: 0 });
     await stripe.checkout.sessions.create({
