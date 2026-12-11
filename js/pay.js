@@ -1,9 +1,11 @@
 "use strict";
 /* Pasarela de pago. Habla con las funciones create-checkout y order-status (supabase/functions). El cobro lo hace
-   Stripe en su propia página: aquí nunca se ve ni se guarda una tarjeta. Si CONFIG.payApi está vacío, nada de esto
-   se usa y la tienda sigue siendo de demostración. */
+   el proveedor de pagos (Polar o Stripe) en su propia página: aquí nunca se ve ni se guarda una tarjeta. Si
+   CONFIG.payApi está vacío, nada de esto se usa y la tienda sigue siendo de demostración. */
 
 const payOn = () => !!CONFIG.payApi;
+const payBy = () => (CONFIG.payName ? ` con ${esc(CONFIG.payName)}` : ""); // «Pago seguro con Polar»
+const payAt = () => (CONFIG.payName ? ` de ${esc(CONFIG.payName)}` : ""); // «la página de pago de Polar»
 const PAY_POLL_MS = 2500, PAY_POLL_MAX = 36; // ~90 s esperando el aviso del proveedor
 const PAY_PENDING_MS = 24 * 3600e3; // un pago en curso se ofrece para comprobar durante un día
 

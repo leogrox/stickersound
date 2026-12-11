@@ -43,7 +43,7 @@ document.getElementById("cancel").onclick = async () => { location.href = (await
   const lastSession = () => [...pay.sessions.keys()].pop();
   const orderRow = async (id) => (await pay.pg.query("select status, amount_cents, email from public.orders where id = $1", [id])).rows[0];
 
-  async function newPage(opts = {}, config = { payApi: pay.url, supportEmail: "ayuda@example.com" }) {
+  async function newPage(opts = {}, config = { payApi: pay.url, payName: "Stripe", supportEmail: "ayuda@example.com" }) {
     const ctx = await browser.newContext(opts), errs = [];
     await ctx.route("**/js/config.js", (r) => r.fulfill({ contentType: "text/javascript", body: `const CONFIG = ${JSON.stringify(config)};` }));
     await ctx.route("https://checkout.stripe.com/**", (r) => r.fulfill({ contentType: "text/html", body: hostedPage() }));
@@ -72,7 +72,7 @@ document.getElementById("cancel").onclick = async () => { location.href = (await
     let p = await newPage({ viewport: { width: 1440, height: 900 } });
     await p.goto(SITE + "#pack/reacciones");
     ok("ficha de pack: ya no dice «demostración», habla de Stripe", /Stripe/.test(await p.textContent("main")) && !/demostración/i.test(await p.textContent("main")));
-    ok("pie de página: describe los pagos reales", /Los pagos los procesa Stripe/.test(await p.textContent("#siteFooter")));
+    ok("pie de página: describe los pagos reales", /Los pagos se cobran en la página segura de Stripe/.test(await p.textContent("#siteFooter")));
     await p.click("[data-add=reacciones]");
     await p.goto(SITE + "#carrito");
     ok("carrito real: botón «Pagar · …», aviso de Stripe y sin texto de demostración", /^Pagar · /.test((await p.textContent("#checkout .btn.xl")).trim()) && /no ve ni guarda los datos de tu tarjeta/.test(await p.textContent("#checkout")) && !/demostración/i.test(await p.textContent("main")));

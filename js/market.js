@@ -118,7 +118,7 @@ function viewPack(id) {
         <div class="price big">${money(p.price)}</div><div class="mut">${p.stickers.length} stickers · pago único</div>
         <button class="btn xl block" data-add="${p.id}" ${inCart ? "disabled" : ""}>${icon("cart", 20)}${inCart ? "En el carrito" : "Añadir al carrito"}</button>
         ${inCart ? `<a class="btn xl sec block" href="#carrito">Ir al carrito</a>` : ""}
-        <p class="mut small">${payOn() ? `${icon("lock", 14)} Pago con tarjeta en la página segura de Stripe.` : `${icon("info", 14)} Pago de demostración: aún no se cobra.`}</p>
+        <p class="mut small">${payOn() ? `${icon("lock", 14)} Pago con tarjeta en la página segura${payAt()}.` : `${icon("info", 14)} Pago de demostración: aún no se cobra.`}</p>
       </aside>
     </section>
     ${more.length ? `<section class="sec"><h2>Más como este</h2><div class="pack-grid">${more.map(packCard).join("")}</div></section>` : ""}`;
@@ -174,7 +174,7 @@ function viewCarrito() {
         <label class="lbl" for="ckEmail">${real ? "Correo del pedido" : "Correo (para el recibo)"}</label><input id="ckEmail" name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" value="${esc(saved.email || "")}">
         <label class="lbl" for="ckPhone">${real ? "Tu número de WhatsApp (opcional; se queda en tu dispositivo)" : "Tu número de WhatsApp con código de país"}</label><input id="ckPhone" name="phone" inputmode="tel" ${real ? "" : "required"} autocomplete="tel" placeholder="+57 300 123 4567" value="${esc(saved.phone || "")}">
         ${real
-          ? `<div class="notice">${icon("lock", 16)}<span><strong>Pago seguro con Stripe.</strong> Al pagar te llevamos a la página de pago de Stripe: StickerSound no ve ni guarda los datos de tu tarjeta. Al volver, tus packs aparecen aquí.</span></div>
+          ? `<div class="notice">${icon("lock", 16)}<span><strong>Pago seguro${payBy()}.</strong> Al pagar te llevamos a la página de pago${payAt()}: StickerSound no ve ni guarda los datos de tu tarjeta. Al volver, tus packs aparecen aquí.</span></div>
         <p class="notice err" id="payMsg" role="alert" hidden></p>
         <button class="btn xl block">Pagar · ${money(total)}</button>`
           : `<div class="notice warn">${icon("info", 16)}<span><strong>Pago de demostración.</strong> No se cobra nada y el pedido se guarda solo en este navegador. Para cobrar de verdad hace falta una pasarela de pago y un servidor.</span></div>

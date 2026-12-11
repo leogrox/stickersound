@@ -1,20 +1,14 @@
 /* Adaptador de Stripe Checkout (página de pago alojada por Stripe: StickerSound nunca ve la tarjeta).
    Es el único archivo que conoce a Stripe: otro proveedor se añade con otro adaptador de la misma forma
    { name, createCheckout(...), parseWebhook(...) } y sin tocar la base de datos ni los manejadores. */
-import { SignatureError, hexToBytes } from "./core.mjs";
+import { ProviderError, SignatureError, hexToBytes } from "./core.mjs";
+
+export { ProviderError };
 
 const enc = new TextEncoder();
 const API = "https://api.stripe.com/v1/checkout/sessions";
 const SESSION_TTL_S = 3600; // Stripe exige entre 30 minutos y 24 horas
 const TOLERANCE_S = 300; // margen de reloj de la firma del webhook (el mismo que usa la librería oficial)
-
-/** Falla la creación de la sesión de pago (se registra el tipo y el código, nunca claves). */
-export class ProviderError extends Error {
-  constructor(message, { status, type, code } = {}) {
-    super(message);
-    Object.assign(this, { status, type, code });
-  }
-}
 
 /** Comprueba la cabecera Stripe-Signature (t=…,v1=…): HMAC-SHA256 de `${t}.${cuerpo}` con la clave del webhook. */
 export async function verifyStripeSignature({ payload, header, secret, nowSec }) {

@@ -11,11 +11,27 @@ export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** La firma de un webhook no es válida (el proveedor debe recibir 400, no un reintento). */
 export class SignatureError extends Error {}
 
+/** Falla la creación de la sesión de pago en el proveedor (se registra el tipo y el código, nunca claves). */
+export class ProviderError extends Error {
+  constructor(message, { status, type, code } = {}) {
+    super(message);
+    Object.assign(this, { status, type, code });
+  }
+}
+
 export const bytesToHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 export function hexToBytes(hex) {
   if (typeof hex !== "string" || hex.length === 0 || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) return null;
   return Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16));
+}
+
+/** Decodifica base64 estándar (con o sin relleno); null si no lo es. */
+export function base64ToBytes(b64) {
+  if (typeof b64 !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  try {
+    return Uint8Array.from(atob(b64.replace(/=+$/, "")), (c) => c.charCodeAt(0));
+  } catch { return null; }
 }
 
 export async function sha256Hex(text) {

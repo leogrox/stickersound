@@ -17,7 +17,7 @@ js/capture.js       herramienta «Capturar»: YouTube incrustado + grabación de
 js/studio.js        interfaz del editor (llama al motor tal cual)
 js/native.js        puente con la app de Android (solo actúa dentro de la app; en un navegador no hace nada)
 js/market.js        inicio, explorar, ficha de pack, creadores, carrito, entrega
-js/config.js        configuración del sitio: payApi (vacío = pagos de demostración) y correo de contacto
+js/config.js        configuración del sitio: payApi (vacío = pagos de demostración), nombre del proveedor y correo de contacto
 js/pay.js           pasarela de pago en la web: crear el pago, pantalla «Confirmando tu pago», pedidos reales (solo si payApi está configurado)
 js/app.js           router y eventos globales
 lab.html            laboratorio para probar cómo recibe WhatsApp los archivos compartidos
@@ -47,9 +47,9 @@ La captura se graba en WebM (MP4 solo de respaldo en navegadores sin WebM); si e
 Límites: solo Chrome/Edge de escritorio (iPhone y la mayoría de móviles no pueden capturar pantalla); se graba en tiempo real (máx. 60 s por captura); hay que marcar «Compartir audio de la pestaña»; los anuncios del video también se graban; la calidad depende del tamaño del reproductor en pantalla; no funciona con videos que el dueño no deja incrustar ni con contenido protegido (DRM). Los videos de terceros están sujetos a derechos de autor: no vendas packs con fragmentos que no tengas derecho a usar.
 Las pruebas automáticas simulan el reproductor y la captura (`tests/capture-stubs.js`): verifican la interfaz, la grabación con MediaRecorder, la carga y la exportación, **no** la captura real de pestaña, el audio de pestaña ni Region Capture, que hay que comprobar a mano en Chrome/Edge.
 
-## Pagos (Stripe + Supabase)
+## Pagos (Polar o Stripe + Supabase)
 
-**Estado: construida y probada con un Stripe simulado; todavía sin desplegar.** Mientras `payApi` esté vacío en `js/config.js` la tienda es de demostración (no cobra nada) y lo dice en pantalla. Con `payApi` configurado, el carrito lleva a la página de pago de Stripe, vuelve a la web, y la entrega solo se abre cuando el servidor confirma el pago (webhook firmado, importe y moneda comprobados). Los precios los fija el servidor, el navegador nunca toca la base de datos, y la «llave» del pedido es un enlace con un token de 256 bits que se guarda solo como hash. Cómo ponerla en marcha, qué se probó y qué no, y los límites (**el contenido de los packs no está protegido**: se genera en el navegador desde un catálogo público; falta alojarlo en privado con URLs firmadas): `supabase/README.md`.
+**Estado: construida y probada con proveedores simulados; todavía sin desplegar ni probada contra Polar o Stripe reales.** Mientras `payApi` esté vacío en `js/config.js` la tienda es de demostración (no cobra nada) y lo dice en pantalla. Con `payApi` configurado, el carrito lleva a la página de pago del proveedor (Polar o Stripe, según `PAYMENT_PROVIDER`), vuelve a la web, y la entrega solo se abre cuando el servidor confirma el pago (webhook firmado, importe y moneda comprobados). Los precios los fija el servidor, el navegador nunca toca la base de datos, y la «llave» del pedido es un enlace con un token de 256 bits que se guarda solo como hash. **Stripe no abre cuentas a negocios en República Dominicana** (comprobado en su lista de países): desde allí el camino documentado es Polar; las comisiones, la revisión de Polar y la comparación están en `supabase/README.md`. Cómo ponerla en marcha, qué se probó y qué no, y los límites (**el contenido de los packs no está protegido**: se genera en el navegador desde un catálogo público; falta alojarlo en privado con URLs firmadas): `supabase/README.md`.
 
 ## App de Android: añadir packs a WhatsApp como las apps nativas
 
