@@ -166,7 +166,7 @@ function viewCarrito() {
       <div class="dt-wrap"><table class="dt"><caption class="sr">Packs en tu carrito</caption>
         <thead><tr><th scope="col">Pack</th><th scope="col" class="num">Precio</th><th scope="col"><span class="sr">Quitar</span></th></tr></thead>
         <tbody>${items.map((p) => `
-          <tr><td><div class="dt-pack"><span class="mini-cover" style="background:${p.bg}"><img alt="" src="${mini(p.stickers[0])}"></span>
+          <tr><td><div class="dt-pack"><span class="mini-cover" style="--bgc:${p.bg}"><img alt="" src="${mini(p.stickers[0])}"></span>
             <div><strong>${esc(p.name)}</strong><div class="mut small">${p.stickers.length} stickers</div></div></div></td>
             <td class="num price">${money(p.price)}</td>
             <td class="act"><button type="button" class="btn ghost sm" data-del="${p.id}" aria-label="Quitar ${esc(p.name)}">${icon("trash", 16)}</button></td></tr>`).join("")}</tbody>

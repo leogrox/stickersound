@@ -58,14 +58,14 @@ def main():
     search_bg = blend(white, T("dk"), 0.08)
     # (descripción, primer plano, fondo, mínimo)
     pairs = [
-        # Tema claro
+        # Tema espacial oscuro
         ("texto sobre fondo", T("text"), T("bg"), 4.5),
         ("texto sobre capa", T("text"), T("layer"), 4.5),
         ("texto secundario sobre fondo", T("text-2"), T("bg"), 4.5),
         ("texto secundario sobre capa", T("text-2"), T("layer"), 4.5),
         ("texto terciario sobre fondo", T("text-3"), T("bg"), 4.5),
         ("texto terciario sobre capa", T("text-3"), T("layer"), 4.5),
-        ("marcador de campo (placeholder) sobre capa", rgb("#6f6f6f"), T("layer"), 4.5),
+        ("marcador de campo (placeholder) sobre capa", T("text-3"), T("layer"), 4.5),
         ("enlace sobre fondo", T("link"), T("bg"), 4.5),
         ("enlace sobre capa", T("link"), T("layer"), 4.5),
         ("enlace sobre capa al pasar el cursor", T("link"), T("layer-hover"), 4.5),
@@ -78,9 +78,13 @@ def main():
         ("aviso de advertencia (texto)", T("text"), T("warn-bg"), 4.5),
         ("icono de advertencia", T("warn"), T("warn-bg"), 3.0),
         ("aviso informativo (texto)", T("text"), T("info-bg"), 4.5),
-        ("etiqueta «correcto»", rgb("#0e6027"), T("ok-bg"), 4.5),
-        ("etiqueta «fallo»", rgb("#a2191f"), rgb("#ffd7d9"), 4.5),
-        ("etiqueta gris", T("g100"), T("g20"), 4.5),
+        ("etiqueta «correcto»", T("ok"), T("ok-bg"), 4.5),
+        ("etiqueta «fallo»", T("err"), T("err-bg"), 4.5),
+        ("etiqueta gris", T("text"), T("layer-hover"), 4.5),
+        ("enlace sobre cabecera de tabla", T("link"), T("layer-hover"), 4.5),
+        ("acento claro (números de pasos) sobre fondo", T("p40"), T("bg"), 3.0),
+        ("borde del botón secundario sobre fondo", T("p50"), T("bg"), 3.0),
+        ("botón desactivado", T("g50"), T("g80"), 3.0),
         ("borde de campo sobre capa", T("line-strong"), T("layer"), 3.0),
         ("borde de campo sobre fondo", T("line-strong"), T("bg"), 3.0),
         ("anillo de enfoque sobre fondo", T("focus"), T("bg"), 3.0),

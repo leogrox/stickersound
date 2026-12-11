@@ -74,7 +74,7 @@ function setActiveNav(view) {
 
 /* ---------- Tarjetas del marketplace ---------- */
 function packCover(p, n = 4) {
-  return `<span class="cover" style="background:${p.bg}">${p.stickers.slice(0, n).map((s) => `<img alt="" loading="lazy" src="${mini(s)}">`).join("")}</span>`;
+  return `<span class="cover" style="--bgc:${p.bg}">${p.stickers.slice(0, n).map((s) => `<img alt="" loading="lazy" src="${mini(s)}">`).join("")}</span>`;
 }
 function packCard(p) {
   const c = creatorById(p.creator);
