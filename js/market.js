@@ -19,6 +19,7 @@ function viewInicio() {
   const feat = searchPacks({ cat: market.homeCat }).slice(0, 4);
   app.innerHTML = `
   <section class="hero band" aria-labelledby="heroTitle">
+    <div class="nebula" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="stars" aria-hidden="true"></div>
     <div class="hero-l">
       <span class="pill-tag">${icon("audio", 16)}Stickers + sonido</span>
       <h1 id="heroTitle">Convierte cualquier momento en un <em>sticker.</em></h1>
