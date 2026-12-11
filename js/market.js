@@ -15,19 +15,51 @@ const saveCart = () => {
 function addToCart(id) { if (!cart.includes(id)) cart.push(id); saveCart(); toast("Añadido al carrito"); }
 
 /* ---------- Inicio ---------- */
+const HERO_TAGS = ["risa", "wow", "miedo", "viernes", "fiesta", "dale"];
+/* Muro de stickers: tres filas que se deslizan en sentidos opuestos. Cada fila va duplicada para el bucle;
+   la copia es decorativa (aria-hidden, sin foco). */
+function wallRows() {
+  const all = allStickers(), rows = [[], [], []];
+  all.forEach((s, i) => rows[(i * 7) % 3].push(s));
+  const item = (s, ghost) => `<button type="button" class="wall-st" data-play="${s.id}" ${ghost ? 'tabindex="-1" aria-hidden="true"' : `aria-label="Escuchar ${esc(s.text)}"`}>` +
+    `<img alt="" decoding="async" src="${clipUrl(s, "webp")}"><span>${esc(s.text)}</span></button>`;
+  return rows.map((r, n) => `<div class="wall-row" style="--dur:${58 + n * 9}s" ${n % 2 ? 'data-rev=""' : ""}><div class="wall-track">${r.map((s) => item(s)).join("")}${r.map((s) => item(s, true)).join("")}</div></div>`).join("");
+}
 function viewInicio() {
   const feat = searchPacks({ cat: market.homeCat }).slice(0, 4);
   app.innerHTML = `
-  <section class="hero band" aria-labelledby="heroTitle">
+  <section class="hero hero-bank band" aria-labelledby="heroTitle">
     <div class="nebula" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="stars" aria-hidden="true"></div>
-    <div class="hero-l">
-      <span class="pill-tag">${icon("audio", 16)}Stickers + sonido</span>
-      <h1 id="heroTitle">Convierte cualquier momento en un <em>sticker.</em></h1>
-      <p class="lead">Compra packs. Crea stickers animados con sonido a partir de tus videos.</p>
+    <div class="hb-center">
+      <span class="pill-tag">${icon("audio", 16)}El banco de stickers con sonido</span>
+      <h1 id="heroTitle">Encuentra el sticker perfecto. <em>Con sonido.</em></h1>
+      <form class="hb-search" id="heroSearch" role="search">${icon("search", 22)}
+        <input id="hq" type="search" placeholder="Busca «risa», «drama», «viernes»…" aria-label="Buscar stickers con sonido" autocomplete="off">
+        <button class="btn" type="submit">Buscar</button></form>
+      <div class="hb-tags" aria-label="Búsquedas sugeridas">${HERO_TAGS.map((t) => `<button type="button" data-q="${t}">${t}</button>`).join("")}</div>
       <div class="cta">
         <a class="btn xl" href="#studio">${icon("sparkle", 22)}Crear sticker</a>
         <a class="btn xl sec" href="#explorar">${icon("store", 22)}Explorar packs</a>
       </div>
+      <dl class="hb-stats">
+        <div><dt>stickers</dt><dd data-count="${allStickers().length}">${allStickers().length}</dd></div>
+        <div><dt>packs</dt><dd data-count="${PACKS.length}">${PACKS.length}</dd></div>
+        <div><dt>creadores</dt><dd data-count="${CREATORS.length}">${CREATORS.length}</dd></div>
+      </dl>
+    </div>
+    <div class="wall" role="group" aria-label="Muro de stickers: toca uno para oír su sonido">${wallRows()}</div>
+  </section>
+
+  <section class="sec create" aria-labelledby="createTitle">
+    <div class="create-l">
+      <span class="kicker">Sticker Studio</span>
+      <h2 id="createTitle">Crea el tuyo en segundos</h2>
+      <p class="lead2">Sube un video, elige el momento y el sonido, y mándalo a WhatsApp. Todo pasa en tu navegador: tu video no se sube a ningún servidor.</p>
+      <ul class="perks">
+        <li>${icon("bolt", 26)}<div><strong>Editor profesional</strong><span>Video → Sticker</span></div></li>
+        <li>${icon("layers", 26)}<div><strong>Packs listos</strong><span>Compra y recibe</span></div></li>
+        <li>${icon("lock", 26)}<div><strong>Privado</strong><span>En tu navegador</span></div></li>
+      </ul>
     </div>
     <a class="hero-r" href="#studio"><span class="sr">Abrir el Sticker Studio</span>
       <div class="mock" aria-hidden="true"><div class="mock-top">${logoMark(22)}<strong>Editor de Sticker</strong><span class="mock-gen">Generar sticker</span></div>
@@ -39,11 +71,6 @@ function viewInicio() {
         <div class="mock-tl"><canvas id="hcS" height="40"></canvas><canvas id="hcW" height="36"></canvas></div>
       </div>
     </a>
-    <ul class="perks">
-      <li>${icon("bolt", 26)}<div><strong>Editor profesional</strong><span>Video → Sticker</span></div></li>
-      <li>${icon("layers", 26)}<div><strong>Tienda de packs</strong><span>Compra y recibe</span></div></li>
-      <li>${icon("lock", 26)}<div><strong>Privado</strong><span>En tu navegador</span></div></li>
-    </ul>
   </section>
 
   <section class="sec" aria-labelledby="stepsTitle">
@@ -98,7 +125,7 @@ function viewPack(id) {
     <nav class="crumbs"><a href="#explorar">${icon("back", 16)}Explorar packs</a></nav>
     <section class="pack-page">
       <div class="pp-main">
-        <div class="pp-stickers" style="--bgc:${p.bg}"><div class="stickers">${p.stickers.map((s) => stickerTile(s)).join("")}</div>
+        <div class="pp-stickers" style="--bgc:${p.bg};view-transition-name:pk-${p.id}"><div class="stickers">${p.stickers.map((s) => stickerTile(s)).join("")}</div>
           <p class="tap-hint">${icon("audio", 16)}Toca un sticker para oír su sonido de muestra</p></div>
         <div class="pp-desc"><h2>Qué incluye</h2><p>${esc(p.desc)}</p>
           <ul class="incl">

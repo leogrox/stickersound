@@ -79,7 +79,7 @@ function packCover(p, n = 4) {
 function packCard(p) {
   const c = creatorById(p.creator);
   return `<article class="pack-card">
-    <a class="pc-cover" href="#pack/${p.id}" tabindex="-1" aria-hidden="true">${packCover(p)}${p.nuevo ? `<span class="tag-new">Nuevo</span>` : ""}</a>
+    <a class="pc-cover" href="#pack/${p.id}" tabindex="-1" aria-hidden="true" style="view-transition-name:pk-${p.id}">${packCover(p)}${p.nuevo ? `<span class="tag-new">Nuevo</span>` : ""}</a>
     <div class="pc-info">
       <a class="pc-name" href="#pack/${p.id}">${esc(p.name)}</a>
       <div class="pc-meta">${p.stickers.length} stickers · ${esc(p.cat)}</div>
